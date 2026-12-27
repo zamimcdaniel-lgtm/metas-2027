@@ -610,4 +610,6 @@ async function alDia(){
   }catch{}
 }
 start();alDia();
+// Deja una copia de la app en el celular para abrirla sin internet.
+if(location.protocol==="https:"&&navigator.serviceWorker)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 }

@@ -14,7 +14,10 @@
 <meta name="apple-mobile-web-app-title" content="Metas 2027">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Unbounded:wght@600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Unbounded:wght@600;800&display=swap" media="print" onload="this.media='all'">
+<link rel="preload" as="script" crossorigin href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js">
+<link rel="preload" as="script" crossorigin href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js">
+<link rel="preload" as="script" crossorigin href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js">
 <style>
 @property --c{syntax:"<color>";inherits:true;initial-value:#2f5bff}
 :root{color-scheme:light dark;--ink:light-dark(#18141a,#f7f3f5);--soft:light-dark(#5d5661,#b8b0ba);--out:cubic-bezier(.2,.9,.25,1)}
@@ -551,14 +554,11 @@ body:has(.capa),body:has(dialog[open]){overflow:hidden}
   <button type="button" id="f-del">Eliminar meta</button>
 </form></dialog>
 <dialog id="hoja" aria-labelledby="ht"></dialog>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
-<script src="nube.js?v=5"></script>
+<script src="nube.js?v=6"></script>
 <script src="fiesta.js?v=4"></script>
 <script src="extras.js?v=9"></script>
 <script src="juegos.js?v=4"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

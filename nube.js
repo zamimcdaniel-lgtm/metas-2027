@@ -9,9 +9,16 @@ const cuenta=k=>['metas-'+k.slice(0,24)+'@example.com',k.slice(24)];
 // Un registro dañado no debe tumbar a los demás.
 const abre=d=>{try{const x=JSON.parse(d.data().data);return x&&typeof x==='object'?x:null}catch{return null}};
 const poner=k=>history.replaceState(null,'','#k='+k);
-let app;
+let app,libs;
+// Firebase se carga aparte: la app abre enseguida con la copia del celular.
+const carga=()=>window.firebase?.firestore?Promise.resolve():libs||(libs=['app','auth','firestore'].reduce((p,n)=>p.then(()=>new Promise((s,m)=>{
+  const e=document.createElement('script');
+  e.crossOrigin='anonymous';e.src='https://www.gstatic.com/firebasejs/10.14.1/firebase-'+n+'-compat.js';
+  e.onload=s;e.onerror=()=>{e.remove();m(new Error('sin red'))};document.head.append(e);
+})),Promise.resolve()).catch(e=>{libs=null;throw e}));
 // App con nombre propio y sesión solo en memoria: no toca la sesión de Brújula en el mismo navegador.
 async function auth(){
+  await carga();
   if(!window.firebase||!window.METAS_CONFIG?.apiKey)throw new Error('sin-firebase');
   app=app||firebase.initializeApp(METAS_CONFIG,'metas2027');
   await app.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
