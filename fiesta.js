@@ -84,6 +84,8 @@ const sonar={
     campana(penta[Math.min(10,1+k)]*r,.08+k*.065,1.4,.16);vibra([15,30,25]);
   },
   reaccion(){bombo(0,.45);bombo(.2,.6);[659,784,988].forEach((f,i)=>campana(f*r,.3+i*.1,1.2,.12));vibra([30,120,50])},
+  gira(){for(let i=0;i<9;i++){const t=i*.1+Math.random()*.04;ruido(t,.05,.16,1500+Math.random()*1500,900,4);nota(700+Math.random()*500,t,.05,.05,'triangle')}vibra([12,60,12,60,12])},
+  balota(i=0,mia=false){nota(900,0,.12,.14,'sine',240);marimba(penta[i%11]*2,.09,.24);ruido(.09,.04,.12,2600,1200);if(mia){bombo(.3,.55);campana(penta[(i+4)%11]*2,.32,1.1,.12)}vibra(mia?[10,180,35]:10)},
   sello(){ruido(0,.3,.08,2500,600);bombo(.3,1);ruido(.3,.09,.25,900,200);campana(196*r,.34,2.4,.16);campana(294*r,.5,2.2,.1);vibra([0,300,70])},
   carta(){ruido(0,.5,.1,1200,4500,2);acorde([175,262,330,440],.2,4.5,.035);[523,659,880,1047,1319].forEach((f,i)=>campana(f,.35+i*.16,2,.09))},
   cohete(){nota(500,0,.75,.05,'sine',1900)},
@@ -220,9 +222,22 @@ function celebra({tipo,titulo='',grande,frase,who,botones=[],extra}){
   if(!botones.length&&!extra)fin=setTimeout(cierra,tipo==='guardar'?2600:3600);
   return new Promise(ok=>avisa=ok);
 }
-window.Fiesta={sonar,celebra,cierra,quieto,lanza,chispa,estalla,fuegos,parar,emojis,gotas,tono:x=>{r=x},get abierta(){return !caja.hidden},get sonido(){return on},alternar(){
+// Voz del celular para cantar las balotas. Sin voz en español, se quedan los sonidos.
+const habla=window.speechSynthesis;
+habla?.getVoices();
+function di(t,v=1){
+  if(!on||!habla)return;
+  try{
+    const vs=habla.getVoices(),voz=['es-CO','es-MX','es-US','es'].map(l=>vs.find(x=>x.lang.replace('_','-').startsWith(l))).find(Boolean);
+    if(vs.length&&!voz)return;
+    const u=new SpeechSynthesisUtterance(t);
+    u.lang=voz?.lang||'es-MX';if(voz)u.voice=voz;u.volume=v;u.pitch=1.1;habla.speak(u);
+  }catch{}
+}
+const calla=()=>{try{habla?.cancel()}catch{}};
+window.Fiesta={sonar,di,calla,celebra,cierra,quieto,lanza,chispa,estalla,fuegos,parar,emojis,gotas,tono:x=>{r=x},get abierta(){return !caja.hidden},get sonido(){return on},alternar(){
   on=!on;try{localStorage.setItem('metas-sonido',on?'si':'no')}catch{}
-  if(on){despierta();setTimeout(sonar.avance,60)}
+  if(on){despierta();setTimeout(sonar.avance,60)}else calla();
   return on;
 }};
 }

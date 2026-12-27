@@ -1,7 +1,7 @@
 // Lo que rodea a las metas: identidad, fotos, cápsula, resumen, estreno e instalación.
 window.Extras=A=>{
 const {$,icon,tres,corto,months,num,cifra,pct,hecha,mine,media,suma,guarda,lee}=A,{sonar}=Fiesta;
-const equis="M6 6l12 12M18 6L6 18",sobre="M3 6h18v13H3zM3 7l9 7 9-7",libro="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9.500h.010",play="M8 5l11 7-11 7z",baja="M12 4v11M7 11l5 5 5-5M5 20h14",flecha="M9 5l7 7-7 7",rejilla="M4 4h16v16H4zM12 4v16M4 12h16";
+const equis="M6 6l12 12M18 6L6 18",sobre="M3 6h18v13H3zM3 7l9 7 9-7",libro="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9.500h.010",play="M8 5l11 7-11 7z",baja="M12 4v11M7 11l5 5 5-5M5 20h14",flecha="M9 5l7 7-7 7",rejilla="M4 4h16v16H4zM12 4v16M4 12h16",balota="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z";
 const crea=(html,cl)=>{const d=document.createElement("div");if(cl)d.className=cl;d.innerHTML=html;return d};
 const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const cuantos=(n,uno,mas)=>`${num(n)} ${n===1?uno:mas}`;
@@ -309,18 +309,17 @@ function hub(){
   el.hidden=false;
   const f=conFoto(),ok=A.goals.filter(hecha).length,mi=A.yo&&carta(A.yo),d=faltan();
   const cap=d<=0?(mi?"Ya puedes abrir tu carta":"Hoy se abren las cartas"):mi?(d===1?"Tu carta se abre mañana":`Tu carta se abre en ${num(d)} días`):"Escríbele a tu yo de diciembre";
-  const j=A.juegos.tarjeta();
   const caja=(k,cl,ic,t,s)=>`<button data-h="${k}" class="${cl}">${ic}<span><b>${t}</b><span>${s}</span></span></button>`;
   const h=`<h2>Nuestro año</h2><div class="hub">`+
     caja("historia","ancho",icon(play),nombreAno(),A.goals.length?`${num(ok)} de ${cuantos(A.goals.length,"meta cumplida","metas cumplidas")} entre los tres`:"Se arma con las metas de los tres")+
-    `<button data-h="juego" class="baja${j.mio?" turno":""}"${j.mio?` data-who="${A.yo}"`:""}>${icon(rejilla)}<span><b>${j.titulo}</b><span>${j.texto}</span></span></button>`+
+    A.juegos.tarjetas().map(j=>`<button data-h="${j.k}"${j.mio?` class="turno" data-who="${A.yo}"`:""}>${icon(j.k==="bingo"?balota:rejilla)}<span><b>${j.titulo}</b><span>${j.texto}</span></span></button>`).join("")+
     caja("album","",f.length?`<span class="pila">${f.slice(0,3).map(g=>`<img alt="" src="${esc(g.mini)}">`).join("")}</span>`:icon(libro),"Álbum",f.length?cuantos(f.length,"foto","fotos"):"Una foto por cada logro")+
     caja("capsula","",icon(sobre),"Cápsula del tiempo",cap)+
     (puesta()?"":caja("instalar","baja",icon(baja),"Ponerla en la pantalla de inicio","Se abre como cualquier app"))+
     `</div><p class="yo">${A.yo?`Este celular es de ${corto(A.yo)}`:"¿De quién es este celular?"}<button data-h="quien">${A.yo?"Cambiar":"Elegir"}</button></p>`;
   if(h!==pinta){pinta=h;el.innerHTML=h}
 }
-const hace={juego:()=>A.juegos.abre(),historia,album,capsula,instalar,quien:()=>quien().then(()=>A.novedades())};
+const hace={cajas:()=>A.juegos.abre("cajas"),bingo:()=>A.juegos.abre("bingo"),historia,album,capsula,instalar,quien:()=>quien().then(()=>A.novedades())};
 $("hub").onclick=e=>{const b=e.target.closest("[data-h]");if(b){if(b.dataset.h!=="historia")sonar.toque();hace[b.dataset.h]()}};
 
 return {quien,foto,verFoto,aporte,hoja,hub,entrada,abre,capa,cab};
