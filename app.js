@@ -1,0 +1,463 @@
+// Núcleo: personas, metas, rachas, metas en equipo, reacciones y formulario.
+{
+const $=id=>document.getElementById(id);
+const {sonar,celebra}=Fiesta;
+const people=[["diana","Diana","Diana Manjarres"],["liz","Liz","Liz Valentina"],["abelis","Abelis","Abelis Samir"],["todos","Los tres","los tres"]];
+const tres=people.slice(0,3),orden=["diana","liz","abelis","todos"],tonos={abelis:1,diana:1.122,liz:1.26,todos:.89};
+const corto=w=>(people.find(p=>p[0]===w)||["",""])[1];
+const cats={
+  Personal:["M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8z","Aprender a tocar guitarra"],
+  Familia:["M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6","Cenar juntos todos los domingos"],
+  Salud:["M12 20S3.5 15 3.5 8.8A4.6 4.6 0 0 1 12 6.4a4.6 4.6 0 0 1 8.5 2.4C20.5 15 12 20 12 20z","Caminar 30 minutos al día"],
+  Estudio:["M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14","Leer un libro al mes"],
+  Trabajo:["M4 8h16v11H4zM9 8V5h6v3M4 13h16","Conseguir un ascenso"],
+  Dinero:["M12 3v18M16.5 7c-1-1.3-2.5-2-4.5-2-2.5 0-4.5 1.2-4.5 3.3 0 4.7 9.5 2.5 9.5 7.3 0 2.2-2.2 3.4-5 3.4-2.2 0-4-.8-5-2.2","Ahorrar un poco cada mes"],
+  Viajes:["M21 3L3 10.5l7 3.5 3.5 7zM10 14l5-5","Conocer el mar juntos"]
+};
+const check="M5 13l5 5L19 7",mas="M12 5v14M5 12h14",flama="M12 3c1 3.5 5 5 5 10a5 5 0 0 1-10 0c0-2 .8-3 1.8-4 .3 1.6 1 2.4 1.9 2.6C10.400 8.500 10.500 5.500 12 3z",camara="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z";
+const icon=d=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const months=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const num=n=>new Intl.NumberFormat("es-CO",{maximumFractionDigits:2}).format(n);
+const guarda=(k,v)=>{try{localStorage.setItem(k,v)}catch{}},lee=k=>{try{return localStorage.getItem(k)}catch{return null}};
+const isWho=w=>orden.includes(w);
+let who="abelis",yo=lee("metas-yo"),goals=[],otros=[],loaded=false,db=null,editId=null,toastT,toastFn;
+if(yo==="todos"||!isWho(yo))yo=null;
+const rows=new Map();
+
+// Fechas y cuentas
+const dia=(atras=0)=>{const d=new Date();d.setDate(d.getDate()-atras);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const racha=g=>{const s=new Set(g.dias||[]);let n=0,i=s.has(dia())?0:1;while(s.has(dia(i))){n++;i++}return n};
+const pct=g=>Math.min(100,Math.max(0,Number(g.progress)||0));
+const hecha=g=>pct(g)>=100;
+const mine=w=>goals.filter(g=>g.who===w);
+const suma=g=>tres.reduce((s,[w])=>s+(Number(g.partes?.[w])||0),0);
+const calc=x=>{
+  const n=x.who==="todos"?suma(x)/(x.total||10):x.diaria?(x.dias||[]).length/(x.obj||30):null;
+  return n===null?pct(x):n>=1?100:Math.min(99,Math.floor(n*100));
+};
+const cierre=(x,t,quien)=>{const p=calc(x);return p<100?{progress:p,doneAt:0}:hecha(x)?{progress:100}:{progress:100,doneAt:t,doneBy:quien}};
+const aplausos=id=>otros.filter(o=>o.tipo==="aplauso"&&o.meta===id);
+
+// Guardado
+function warn(t){$("warn").textContent=t;$("warn").hidden=!t}
+let queue=Promise.resolve();
+function write(fn){
+  const r=queue.then(fn);
+  queue=r.catch(()=>{});
+  return r.then(()=>{warn("");return true},()=>{warn("No se pudo guardar. Revisa tu conexión. Luego intenta otra vez.");sonar.error();render();return false});
+}
+// Se ve al instante; si no se guarda, vuelve a como estaba.
+async function cambiar(g,fn){
+  const c=fn(g),viejo={};
+  for(const k in c)viejo[k]=g[k];
+  Object.assign(g,c);render();
+  if(await write(()=>db.doc("goals/"+g.id).update(fn)))return true;
+  const x=goals.find(y=>y.id===g.id);
+  if(x)Object.assign(x,viejo);
+  render();return false;
+}
+function aviso(t,fn,ms=8000){
+  $("toast").firstChild.textContent=t;$("undo").hidden=!fn;toastFn=fn;
+  $("toast").hidden=true;void $("toast").offsetWidth;$("toast").hidden=false;
+  clearTimeout(toastT);toastT=setTimeout(()=>$("toast").hidden=true,ms);
+}
+$("undo").onclick=()=>{$("toast").hidden=true;sonar.toque();toastFn?.()};
+async function soy(){if(!yo)await X.quien();return yo}
+
+// Avances
+async function festeja(g){
+  const l=mine(g.who),todas=l.length>1&&l.every(hecha);
+  await celebra({tipo:"cumplir",titulo:g.title,who:g.who,grande:todas?"¡Todas cumplidas!":g.who==="todos"?"¡Lo logramos!":"¡Cumplida!",
+    frase:todas?"Con esta se cumplieron todas.":g.who==="todos"?"Esto lo hicieron entre los tres.":undefined,
+    botones:[...(g.mini?[]:[["Agregar una foto",()=>X.foto(g)]]),["Seguir"]]});
+}
+async function avanzar(g,v){
+  const era=pct(g),t=Date.now(),quien=yo||g.who;
+  if(v===era)return;
+  if(v>=100)Fiesta.chispa(rows.get(g.id).firstChild,30);else if(v>era)sonar.avance();
+  if(await cambiar(g,()=>v>=100?{progress:100,doneAt:t,doneBy:quien}:{progress:v,doneAt:0})&&v>=100)festeja(g);
+}
+const antes=new Map();
+function desmarcar(g){
+  sonar.cerrar();
+  if(g.diaria&&(g.dias||[]).includes(dia()))return marcarDia(g);
+  return cambiar(g,()=>({progress:g.diaria?99:antes.get(g.id)??0,doneAt:0}));
+}
+const hitos=[3,7,14,21,30,50,100,200,300,365];
+async function marcarDia(g){
+  const hoy=dia(),tenia=(g.dias||[]).includes(hoy),t=Date.now(),quien=yo||g.who;
+  const tarea=cambiar(g,x=>{
+    const s=new Set(x.dias||[]);tenia?s.delete(hoy):s.add(hoy);
+    const y={...x,dias:[...s].sort()};
+    return {dias:y.dias,...cierre(y,t,quien)};
+  });
+  if(tenia){sonar.cerrar();return tarea}
+  const n=racha(g),fila=rows.get(g.id);
+  fila.classList.remove("late");void fila.offsetWidth;fila.classList.add("late");
+  Fiesta.chispa(fila.firstChild,26,"#ffc526");
+  if(!hitos.includes(n))sonar.racha(n);
+  if(!await tarea)return;
+  if(hecha(g))festeja(g);
+  else if(hitos.includes(n))celebra({tipo:"racha",titulo:g.title,who:g.who,grande:n+" días seguidos"});
+}
+async function aportar(g){
+  if(!await soy())return;
+  if((g.total||10)<=20&&!hecha(g))return sumarParte(g,1);
+  X.aporte(g);
+}
+async function sumarParte(g,n,fijo){
+  const t=Date.now(),quien=yo,era=Number(g.partes?.[quien])||0;
+  const ya=hecha(g),pone=(x,v)=>{const y={...x,partes:{...x.partes,[quien]:Math.max(0,v)}};return {partes:y.partes,...cierre(y,t,quien)}};
+  if(!fijo){sonar.moneda();Fiesta.chispa(rows.get(g.id)?.firstChild||$("year"),24)}
+  if(!await cambiar(g,x=>pone(x,fijo?n:(Number(x.partes?.[quien])||0)+n)))return;
+  if(hecha(g)&&!ya)return festeja(g);
+  aviso(fijo?`Tu aporte quedó en ${num(n)}`:`Aportaste ${num(n)}`,()=>cambiar(g,x=>pone(x,fijo?era:(Number(x.partes?.[quien])||0)-n)));
+}
+
+// Reacciones
+async function aplaudir(g,emo,msg){
+  sonar.reaccion();Fiesta.emojis([emo]);
+  const id=`ap-${g.id}-${yo}`;
+  return write(()=>db.doc("goals/"+id).set({tipo:"aplauso",meta:g.id,de:yo,emo,msg:msg.trim().slice(0,140),at:Date.now()}));
+}
+function reaccion(g,listo){
+  const d=document.createElement("div");d.className="reac";
+  d.innerHTML=`<input maxlength="140" placeholder="Escribe algo (opcional)" aria-label="Mensaje" enterkeyhint="done"><div>${[["❤️","Me encanta"],["🔥","Qué fuerza"],["👏","Aplauso"]].map(([e,t])=>`<button type="button" aria-label="${t}">${e}</button>`).join("")}</div>`;
+  d.onclick=e=>{const b=e.target.closest("button");if(b){listo();aplaudir(g,b.textContent,d.firstChild.value)}};
+  return d;
+}
+let viendo=false;
+const libre=()=>!viendo&&!Fiesta.abierta&&!document.querySelector("dialog[open],.capa,#intro");
+async function novedades(){
+  if(!loaded||!yo||!libre())return;
+  const v=new Set(JSON.parse(lee("metas-vistas")||"[]")),lista=[];
+  for(const a of otros.filter(o=>o.tipo==="aplauso"&&o.de!==yo)){
+    const g=goals.find(x=>x.id===a.meta);
+    if(g&&(g.who===yo||g.who==="todos"))lista.push(["a"+a.id+a.at,()=>{
+      const p=celebra({tipo:"amor",titulo:a.msg||g.title,who:a.de,grande:`${a.emo} de ${corto(a.de)}`,frase:a.msg?g.title:`Por “${g.title}”`,botones:[["Gracias"]]});
+      Fiesta.emojis([a.emo]);return p}]);
+  }
+  for(const g of goals)if(hecha(g)&&g.doneAt&&g.doneBy!==yo&&g.who!==yo)lista.push(["c"+g.id+g.doneAt,()=>celebra({tipo:"otro",titulo:g.title,who:g.who,grande:g.who==="todos"?"¡Lo logramos!":`¡${corto(g.who)} lo logró!`,extra:reaccion(g,Fiesta.cierra),botones:[["Ahora no"]]})]);
+  const nuevas=lista.filter(([k])=>!v.has(k));
+  if(!nuevas.length)return;
+  viendo=true;
+  nuevas.forEach(([k])=>v.add(k));guarda("metas-vistas",JSON.stringify([...v].slice(-400)));
+  for(const [,f] of nuevas.slice(0,4))await f();
+  viendo=false;
+}
+
+// Filas
+function makeRow(id){
+  const li=document.createElement("li"),g=()=>goals.find(x=>x.id===id);
+  li.innerHTML=`<button class="tick"><svg class="ring" viewBox="0 0 54 54" aria-hidden="true"><circle class="a" cx="27" cy="27" r="25"/><circle class="b" cx="27" cy="27" r="25" pathLength="100"/><circle class="c" cx="27" cy="27" r="25" pathLength="100"/></svg><span class="ic"></span></button><button class="open"><strong></strong><span class="meta"></span><span class="note"></span></button>
+<div class="bar"><input type="range" min="0" max="100" step="10"><output></output></div>
+<div class="dias"><div class="sem"></div><p></p><button class="hoy"></button></div>
+<div class="eq"><div class="tri">${tres.map(p=>`<i data-who="${p[0]}"></i>`).join("")}</div><p class="ley">${tres.map(p=>`<span data-who="${p[0]}"></span>`).join("")}</p><button class="hoy">Aportar</button></div>
+<div class="gala"><button class="fotito"></button><div class="apl"></div><button class="fel">Felicitar</button></div>`;
+  const q=s=>li.querySelector(s),t=q(".tick"),r=q("input");
+  let para,reloj,lleno=false,ultimo=0;
+  const suelta=()=>{clearTimeout(reloj);para?.();para=null;t.classList.remove("carga")};
+  const cumple=()=>{const x=g();if(x&&!hecha(x)){antes.set(id,pct(x));avanzar(x,100)}};
+  const simple=x=>x&&!hecha(x)&&!x.diaria&&x.who!=="todos";
+  t.onpointerdown=e=>{
+    lleno=false;
+    if(e.button||!simple(g()))return;
+    para=sonar.carga(.65);t.classList.add("carga");
+    reloj=setTimeout(()=>{lleno=true;suelta();cumple()},650);
+  };
+  t.onpointerup=t.onpointerleave=t.onpointercancel=suelta;
+  t.oncontextmenu=e=>e.preventDefault();
+  t.onclick=e=>{
+    const x=g();
+    if(!x||lleno){lleno=false;return}
+    if(x.who==="todos")return aportar(x);
+    if(hecha(x))return desmarcar(x);
+    if(x.diaria)return marcarDia(x);
+    if(!e.detail||Date.now()-ultimo<2500){ultimo=0;return cumple()}
+    ultimo=Date.now();sonar.toque();
+    aviso("Mantén presionado para cumplirla",null,2500);
+  };
+  q(".open").onclick=()=>openForm(g());
+  r.oninput=()=>{q("output").textContent=r.value+"%";li.style.setProperty("--v",r.value);sonar.paso(+r.value)};
+  r.onchange=()=>{const x=g();if(x){antes.set(id,Math.min(90,pct(x)));avanzar(x,+r.value)}};
+  q(".dias .hoy").onclick=()=>marcarDia(g());
+  q(".eq .hoy").onclick=()=>aportar(g());
+  q(".fotito").onclick=()=>{const x=g();x.mini?X.verFoto(x):X.foto(x)};
+  q(".fel").onclick=async()=>{if(await soy())X.hoja("Felicitar a "+(g().who==="todos"?"los tres":corto(g().who)),c=>reaccion(g(),c))};
+  return li;
+}
+function pinta(li,g){
+  const q=s=>li.querySelector(s),p=pct(g),ok=p>=100,eq=g.who==="todos",d=!!g.diaria&&!eq,n=d?racha(g):0;
+  li.classList.toggle("done",ok);li.classList.toggle("diaria",d);li.style.setProperty("--v",p);
+  li.toggleAttribute("data-zero",!p);
+  const ic=ok?icon(check):d?icon(flama)+(n?`<b>${n}</b>`:""):eq?icon(mas):icon((cats[g.cat]||cats.Personal)[0]);
+  if(q(".ic").innerHTML!==ic&&q(".ic").dataset.k!==ic){q(".ic").innerHTML=ic;q(".ic").dataset.k=ic}
+  li.toggleAttribute("data-fuego",n>0);
+  q(".tick").setAttribute("aria-label",ok&&!eq?`Desmarcar ${g.title}`:d?`Marcar hoy: ${g.title}`:eq?`Aportar a ${g.title}`:`Cumplir ${g.title}`);
+  q(".open strong").textContent=g.title;
+  q(".meta").textContent=[g.cat,g.month?months[g.month-1]:""].filter(Boolean).join(", ");
+  q(".note").textContent=g.note||"";q(".note").hidden=!g.note;
+  const r=q("input");
+  q(".bar").hidden=ok||d||eq;
+  if(!r.matches(":active")){r.value=p;q("output").textContent=p+"%"}
+  r.setAttribute("aria-label","Avance de "+g.title);
+  q(".dias").hidden=ok||!d;
+  if(d&&!ok){
+    const s=new Set(g.dias||[]),hoy=s.has(dia());
+    q(".sem").innerHTML=[6,5,4,3,2,1,0].map(i=>{const f=new Date();f.setDate(f.getDate()-i);return `<i class="${s.has(dia(i))?"si":""}${i?"":" ya"}">${"DLMMJVS"[f.getDay()]}</i>`}).join("");
+    q(".dias p").textContent=n?`${n} ${n===1?"día":"días"} de racha. Van ${s.size} de ${g.obj||30}.`:s.size?`Ya llevas ${s.size} de ${g.obj||30} días. Hoy puedes retomar.`:`Tu primer día puede ser hoy. La meta son ${g.obj||30}.`;
+    const b=q(".dias .hoy");b.textContent=hoy?"Hoy cumplida":"Hoy lo hice";b.classList.toggle("ok",hoy);b.setAttribute("aria-pressed",hoy);
+  }
+  q(".eq").hidden=!eq;
+  if(eq){
+    const T=Math.max(g.total||10,suma(g));
+    tres.forEach(([w],i)=>{const v=Number(g.partes?.[w])||0;q(".tri").children[i].style.width=v/T*100+"%";q(".ley").children[i].textContent=`${corto(w)} ${num(v)}`});
+    q(".meta").textContent+=`. Van ${num(suma(g))} de ${num(g.total||10)}`;
+    q(".eq .hoy").hidden=ok;
+  }
+  const ap=ok?aplausos(g.id):[],fel=ok&&g.who!==yo&&!ap.some(a=>a.de===yo);
+  q(".gala").hidden=!ok;
+  if(ok){
+    const b=q(".fotito");
+    if(b.dataset.m!==(g.mini||"no")){b.dataset.m=g.mini||"no";b.innerHTML="";if(g.mini){const i=new Image();i.src=g.mini;i.alt="";b.append(i)}else b.innerHTML=icon(camara)+"Foto"}
+    b.setAttribute("aria-label",g.mini?"Ver la foto de "+g.title:"Agregar foto a "+g.title);b.classList.toggle("con",!!g.mini);
+    q(".apl").replaceChildren(...ap.map(a=>{const s=document.createElement("span");s.dataset.who=a.de;s.textContent=`${a.emo} ${corto(a.de)}${a.msg?": "+a.msg:""}`;return s}));
+    q(".fel").hidden=!fel;
+  }
+}
+
+// Pantalla
+const chip=(n,v,h)=>`<label class="chip"><input type="radio" name="${n}" value="${v}"><span>${h}</span></label>`;
+$("tabs").innerHTML=orden.map(w=>`<button data-w="${w}">${corto(w)}<small></small></button>`).join("");
+$("f-cat").innerHTML=Object.keys(cats).map(c=>chip("cat",c,icon(cats[c][0])+c)).join("");
+$("f-month").innerHTML=chip("month",0,"Durante el año")+months.map((m,i)=>chip("month",i+1,m.slice(0,3))).join("");
+$("f-month").querySelectorAll("input").forEach((e,i)=>{if(i)e.setAttribute("aria-label",months[i-1])});
+$("f-obj").innerHTML=[21,30,100,365].map(n=>chip("obj",n,n+" días")).join("");
+
+function setWho(w){
+  who=w;document.body.dataset.who=w;Fiesta.tono(tonos[w]);
+  $("tabs").style.setProperty("--i",orden.indexOf(w));
+  document.querySelector("meta[name=theme-color]").content={diana:"#ff6a5c",liz:"#ffc526",abelis:"#2f5bff",todos:"#2a1650"}[w];
+  guarda("metas-who",w);render();
+}
+let pctT,pctV=0;
+function cuenta(n){
+  cancelAnimationFrame(pctT);
+  const de=pctV,t0=performance.now();pctV=n;
+  if(Fiesta.quieto.matches||de===n){$("pct").textContent=n+"%";return}
+  const f=t=>{const k=Math.min(1,Math.max(0,(t-t0)/900));$("pct").textContent=Math.round(de+(n-de)*(1-(1-k)**3))+"%";if(k<1)pctT=requestAnimationFrame(f)};
+  pctT=requestAnimationFrame(f);
+}
+const media=l=>l.length?Math.round(l.reduce((s,g)=>s+pct(g),0)/l.length):0;
+// Lo que cada uno ha puesto en el 2027 de los tres
+function partesDe(){
+  const v=tres.map(([w])=>mine(w).reduce((s,g)=>s+pct(g),0));
+  for(const g of mine("todos")){const T=suma(g);if(T)tres.forEach(([w],i)=>v[i]+=pct(g)*(Number(g.partes?.[w])||0)/T)}
+  const T=v.reduce((a,b)=>a+b,0);
+  return T?v.map(x=>x/T):[1/3,1/3,1/3];
+}
+function consejo(all){
+  if(!all.length)return "";
+  const d=all.find(g=>g.diaria&&!hecha(g)&&!(g.dias||[]).includes(dia()));
+  if(d)return `Hoy falta: ${d.title}`;
+  const cerca=all.filter(g=>!hecha(g)&&pct(g)>=50).sort((a,b)=>pct(b)-pct(a))[0];
+  if(cerca)return `A ${100-pct(cerca)}% de cumplir “${cerca.title}”`;
+  if(all.every(g=>!pct(g)))return who==="todos"?"El primer aporte mueve el 2027 de los tres.":"Da el primer paso, por pequeño que sea.";
+  return "";
+}
+const ideas={todos:[
+  {title:"Un paseo al mes los tres",cat:"Familia",total:12},
+  {title:"Viaje de los tres",cat:"Viajes",total:10},
+  {title:"Ahorrar para un viaje",cat:"Dinero",total:""}]};
+const ideasDe=w=>ideas[w]||["Salud","Dinero","Familia"].map(c=>({title:cats[c][1],cat:c,diaria:c==="Salud"}));
+function vacio(){
+  const s=$("state"),eq=who==="todos";
+  s.innerHTML="<b></b><span></span><div class='ideas'></div>";
+  s.children[0].textContent=eq?"¿Qué van a lograr juntos en 2027?":`¿Qué quieres lograr en 2027, ${corto(who)}?`;
+  s.children[1].textContent=eq?"Aquí cada aporte de los tres suma a la misma meta.":"Escribe tu primera meta o empieza con una de estas ideas.";
+  for(const x of ideasDe(who)){
+    const b=document.createElement("button");
+    b.innerHTML=icon(cats[x.cat][0]);b.append(x.title);b.onclick=()=>openForm(null,x);
+    s.children[2].append(b);
+  }
+}
+function render(){
+  const eq=who==="todos",all=mine(who),base=eq?goals:all;
+  $("name").textContent=eq?"Metas de los tres":"Metas de "+people.find(x=>x[0]===who)[2];
+  for(const b of $("tabs").children){
+    const l=mine(b.dataset.w);
+    b.setAttribute("aria-pressed",b.dataset.w===who);
+    b.lastChild.textContent=loaded?`${l.filter(hecha).length} de ${l.length}`:"";
+  }
+  if(!loaded)return;
+  const avg=media(base),done=base.filter(hecha).length,p=avg?18+avg*.82:0,[,sl,sa]=partesDe();
+  $("year").querySelectorAll(".level").forEach((l,i)=>l.style.setProperty("--p",eq?p*[1,sl+sa,sa][i]:i?0:p));
+  $("pct").hidden=!base.length;cuenta(avg);
+  $("sum").textContent=base.length?`${done} de ${base.length} ${base.length===1?"meta cumplida":"metas cumplidas"}${eq?" entre los tres":""}`:"El 2027 se llena a medida que avanzas";
+  const c=consejo(all);$("tip").textContent=c;$("tip").hidden=!c;
+  $("state").hidden=all.length>0;if(!all.length)vacio();
+  const key=g=>[hecha(g)?1:0,g.month||13,g.createdAt||0];
+  const sorted=[...all].sort((a,b)=>{const x=key(a),y=key(b);return x[0]-y[0]||x[1]-y[1]||x[2]-y[2]});
+  const ids=new Set(sorted.map(g=>g.id)),lugar=new Map();
+  for(const [id,el] of rows)if(!ids.has(id)){el.remove();rows.delete(id)}else lugar.set(el,el.getBoundingClientRect().top);
+  const n={list:0,dlist:0};let nuevos=0;
+  for(const g of sorted){
+    let li=rows.get(g.id);
+    if(!li){rows.set(g.id,li=makeRow(g.id));li.className="new";li.style.setProperty("--n",Math.min(nuevos++,8))}
+    pinta(li,g);
+    const donde=hecha(g)?"dlist":"list",ul=$(donde),i=n[donde]++;
+    if(ul.children[i]!==li)ul.insertBefore(li,ul.children[i]||null);
+  }
+  $("dh").hidden=!all.some(hecha);
+  if(!Fiesta.quieto.matches)for(const [el,y] of lugar){
+    const d=y-el.getBoundingClientRect().top;
+    if(Math.abs(d)>2){el.classList.remove("new");el.animate([{transform:`translateY(${d}px)`},{transform:"none"}],{duration:480,easing:"cubic-bezier(.2,.9,.25,1)"})}
+  }
+  X.hub();
+}
+
+// Formulario
+const f=$("form").elements;
+const cifra=s=>Number(String(s).replace(/[^\d,]/g,"").replace(",","."))||0;
+const pista=()=>{
+  const eq=$("form").dataset.eq==="1",g=goals.find(x=>x.id===editId);
+  $("f-title").placeholder="Ej.: "+(eq?"Viaje de los tres":cats[f.cat.value][1]);
+  $("f-modo").hidden=eq||!!(g&&pct(g));
+  $("f-dias").hidden=eq||f.modo.value!=="dia";
+  $("f-eq").hidden=!eq;$("f-total").required=eq;
+};
+let original="";
+const estado=()=>JSON.stringify([$("f-title").value,f.cat.value,f.month.value,$("f-note").value,f.modo.value,f.obj.value,$("f-total").value]);
+function openForm(g,idea){
+  editId=g?g.id:null;
+  const d=g||idea||{},w=g?g.who:who;
+  $("form").dataset.eq=w==="todos"?1:0;
+  $("dt").textContent=g?"Editar meta":w==="todos"?"Nueva meta de los tres":"Nueva meta de "+people.find(p=>p[0]===w)[1];
+  $("f-title").value=d.title||"";f.cat.value=cats[d.cat]?d.cat:"Personal";
+  f.month.value=String(d.month||0);$("f-note").value=d.note||"";
+  f.modo.value=d.diaria?"dia":"paso";f.obj.value=String(d.obj||30);
+  $("f-total").value=d.total===""?"":num(d.total||10);
+  $("f-save").textContent=g?"Guardar cambios":"Guardar meta";
+  $("f-del").hidden=!g;pista();original=estado();
+  sonar.abrir();
+  $("dlg").showModal();$("dlg").scrollTop=0;
+  $(d.title?"dt":"f-title").focus();
+}
+const cierraForm=()=>{sonar.cerrar();$("dlg").close()};
+$("add").onclick=()=>openForm(null);
+$("f-cancel").onclick=cierraForm;
+$("dlg").onclick=e=>{if(e.target===$("dlg")&&estado()===original)cierraForm()};
+$("form").onchange=e=>{if(e.target.type==="radio"){sonar.elegir([...f[e.target.name]].indexOf(e.target));pista()}};
+$("form").onsubmit=async e=>{
+  e.preventDefault();
+  const title=$("f-title").value.trim(),eq=$("form").dataset.eq==="1",total=cifra($("f-total").value);
+  if(!title){$("f-title").value="";$("f-title").reportValidity();return}
+  if(eq&&!total){$("f-total").value="";$("f-total").reportValidity();return}
+  if(!db||$("f-save").disabled)return;
+  const data={title,cat:f.cat.value,month:+f.month.value,note:$("f-note").value.trim()},diaria=!eq&&f.modo.value==="dia",obj=+f.obj.value;
+  const nueva=!editId,texto=$("f-save").textContent,t=Date.now(),de=who;
+  $("f-save").disabled=true;$("f-save").textContent="Guardando…";
+  const ok=await write(()=>nueva
+    ?db.doc("goals/"+crypto.randomUUID()).set({...data,...(eq?{total,partes:{}}:diaria?{diaria:true,dias:[],obj}:{}),who:de,progress:0,createdAt:t})
+    :db.doc("goals/"+editId).update(x=>{
+      const c={...data};
+      if(x.who==="todos")c.total=total;
+      else if(diaria){c.diaria=true;c.obj=obj;c.dias=x.dias||[]}
+      else if(x.diaria)c.diaria=false;
+      const y={...x,...c};
+      return c.total||c.diaria?{...c,...cierre(y,t,yo||x.who)}:c;
+    }));
+  $("f-save").disabled=false;$("f-save").textContent=texto;
+  if(!ok){$("dt").textContent="No se guardó, intenta otra vez";$("dlg").scrollTop=0;return}
+  $("dlg").close();
+  if(nueva)celebra({tipo:"guardar",titulo:title,who:de,grande:"¡Meta guardada!"});else sonar.avance();
+};
+$("f-del").onclick=async()=>{
+  const g=goals.find(x=>x.id===editId);
+  $("dlg").close();if(!g)return;
+  sonar.cerrar();
+  let foto=null;
+  if(!await write(async()=>{
+    if(g.mini)foto=await db.foto(g.id).get();
+    await db.doc("goals/"+g.id).delete();
+    if(foto)await db.foto(g.id).delete();
+  }))return;
+  const {id,...data}=g;
+  aviso("Meta eliminada",()=>write(async()=>{if(foto)await db.foto(id).set(foto);await db.doc("goals/"+id).set(data)}));
+};
+
+// Pestañas, deslizar y tocar el año
+const ir=w=>{if(w&&w!==who){setWho(w);sonar.elegir(orden.indexOf(w));scrollTo({top:0,behavior:Fiesta.quieto.matches?"auto":"smooth"})}};
+$("tabs").onclick=e=>ir(e.target.closest("button")?.dataset.w);
+{
+  let x0,y0,t0,vale=false;const m=document.querySelector("main");
+  m.addEventListener("touchstart",e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();vale=e.touches.length===1&&x0>24&&x0<innerWidth-24&&!e.target.closest("input")},{passive:true});
+  m.addEventListener("touchend",e=>{
+    const t=e.changedTouches[0],dx=t.clientX-x0;
+    if(vale&&Math.abs(dx)>70&&Math.abs(t.clientY-y0)<40&&Date.now()-t0<600)ir(orden[orden.indexOf(who)-Math.sign(dx)]);
+  },{passive:true});
+  let ult=-1;
+  const toca=e=>{const r=$("year").getBoundingClientRect(),k=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),i=Math.floor(k*12);if(i===ult)return;ult=i;sonar.gota(k);Fiesta.gotas(e.clientX,e.clientY)};
+  $("year").onpointerdown=e=>{ult=-1;toca(e)};
+  $("year").onpointermove=e=>{if(e.buttons)toca(e)};
+}
+const bocina=()=>{
+  const s=Fiesta.sonido;
+  $("snd").innerHTML=icon("M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"+(s?"M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11":"M16 9.5l5 5M21 9.5l-5 5"));
+  $("snd").setAttribute("aria-label","Sonido");$("snd").setAttribute("aria-pressed",s);
+};
+$("snd").onclick=()=>{Fiesta.alternar();bocina();if(Fiesta.sonido)sonar.toque()};
+bocina();
+{
+  const hoy=new Date(),dias=x=>Math.ceil((x-hoy)/864e5),a=dias(new Date(2027,0,1)),b=dias(new Date(2028,0,1));
+  $("days").textContent=a>0?(a===1?"Mañana empieza 2027":`Faltan ${a} días para 2027`):b>0?(b===1?"Último día de 2027":`Quedan ${b} días de 2027`):"El 2027 ya terminó";
+}
+addEventListener("hashchange",()=>location.reload());
+
+// Arranque
+function noData(title,text){
+  if(loaded)return;
+  $("sum").textContent="Sin conexión con las metas";
+  $("state").innerHTML="<b></b><span></span>";
+  $("state").firstChild.textContent=title;$("state").lastChild.textContent=text;$("state").hidden=false;
+}
+$("share").onclick=async()=>{
+  const url=Nube.enlace();
+  try{
+    if(navigator.share)await navigator.share({title:"Nuestras metas 2027",url});
+    else{await navigator.clipboard.writeText(url);aviso("Enlace copiado",null,2500)}
+  }catch(e){if(e.name!=="AbortError")prompt("Copia el enlace:",url)}
+};
+function sinLlave(){
+  const crear=location.hash==="#crear";
+  noData(crear?"Crea el espacio de la familia":"Falta el enlace familiar",crear?"Se hace una sola vez. Después comparte el enlace con Diana y Liz.":"Abre el enlace completo que te compartieron por WhatsApp.");
+  $("sum").textContent="Metas de la familia";
+  if(!crear)return;
+  const b=document.createElement("button");
+  b.className="save";b.textContent="Crear espacio familiar";$("state").append(document.createElement("br"),b);
+  b.onclick=async()=>{b.disabled=true;try{await Nube.crear();warn("");start()}catch{b.disabled=false;warn("No se pudo crear el espacio. Revisa tu conexión e intenta otra vez.")}};
+}
+const X=Extras({$,icon,cats,people,tres,corto,months,num,cifra,pct,hecha,mine,media,partesDe,suma,racha,dia,aplausos,guarda,lee,write,cambiar,sumarParte,aviso,render,novedades,
+  get goals(){return goals},get otros(){return otros},get db(){return db},get who(){return who},get loaded(){return loaded},
+  get yo(){return yo},set yo(w){yo=w;guarda("metas-yo",w)},setWho,camara});
+async function start(){
+  const w=lee("metas-who");
+  setWho(isWho(w)?w:yo||"abelis");
+  if(!Nube.llave()){sinLlave();return}
+  X.entrada();
+  const lost=()=>noData("No pudimos cargar las metas","Revisa que tengas internet y que hayas abierto el enlace completo.");
+  const timer=setTimeout(lost,10000);
+  try{db=await Nube.abrir()}catch{clearTimeout(timer);lost();return}
+  $("share").hidden=false;
+  db.collection("goals").onSnapshot(snap=>{
+    if(snap.metadata?.fromCache&&!snap.docs.length&&!loaded)return;
+    clearTimeout(timer);
+    const t=snap.docs.map(d=>({...d.data(),id:d.id})),primera=!loaded;
+    goals=t.filter(x=>!x.tipo);otros=t.filter(x=>x.tipo);
+    loaded=true;$("add").disabled=false;render();
+    primera?X.abre().then(novedades):novedades();
+  },()=>{clearTimeout(timer);loaded?warn("Se perdió la conexión. Vuelve a abrir la página para ver los cambios."):lost()});
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&loaded){render();novedades()}});
+start();
+}

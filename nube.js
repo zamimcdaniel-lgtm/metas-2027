@@ -1,6 +1,6 @@
 // Guarda las metas en Firebase. La llave de la familia va en el enlace (#k=...), así nadie inicia sesión.
 {
-const GUARDADA='metas-llave',PRE='metas__';
+const GUARDADA='metas-llave',PRE='metas__',FOTO='metasfoto__';
 const leer=()=>{
   const m=location.hash.match(/k=([a-f0-9]{64})$/);
   try{if(m)localStorage.setItem(GUARDADA,m[1]);return m?m[1]:localStorage.getItem(GUARDADA)}catch{return m&&m[1]}
@@ -40,10 +40,18 @@ window.Nube={
         update:d=>fs.runTransaction(async t=>{
           const s=await t.get(ref(p));
           if(!s.exists||s.data().borrado)throw new Error('ya no existe');
-          t.set(ref(p),fila({...JSON.parse(s.data().data),...d}));
+          const x=JSON.parse(s.data().data);
+          // Con una función, el cambio se calcula sobre lo último guardado (dos celulares a la vez no se pisan).
+          t.set(ref(p),fila({...x,...(typeof d==='function'?d(x):d)}));
         })
       }),
-      collection:()=>({onSnapshot:(ok,mal)=>col.onSnapshot(s=>ok({
+      // Las fotos grandes van aparte: solo se descargan al abrirlas.
+      foto:id=>({
+        get:async()=>{const s=await col.doc(FOTO+id).get();return s.exists&&!s.data().borrado?JSON.parse(s.data().data):null},
+        set:d=>fs.runTransaction(async t=>{t.set(col.doc(FOTO+id),fila(d))}),
+        delete:()=>fs.runTransaction(async t=>{t.set(col.doc(FOTO+id),fila(null))})
+      }),
+      collection:()=>({onSnapshot:(ok,mal)=>col.orderBy(firebase.firestore.FieldPath.documentId()).startAt(PRE).endBefore('metas_`').onSnapshot(s=>ok({
         metadata:s.metadata,
         docs:s.docs.filter(d=>d.id.startsWith(PRE)&&!d.data().borrado).map(d=>({id:d.id.slice(PRE.length),data:()=>JSON.parse(d.data().data)}))
       }),mal)})
