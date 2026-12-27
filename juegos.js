@@ -10,8 +10,10 @@ function base({ID,nombre,en=nombre,clave,nueva,acabo}){
   const guardado=()=>A.otros.find(o=>o.id===ID)||nueva(),orden=x=>x.n*1000+x.mov;
   const ahora=()=>{const g=guardado();return propia&&orden(propia)>orden(g)?propia:g};
   async function manda(y,fn){
+    let real=y;
     propia=y;ocupado=true;B.ventana?.pinta();
-    try{await A.db.doc("goals/"+ID).update(fn,nueva())}
+    // Lo que quedó guardado puede traer además la jugada de otra persona.
+    try{await A.db.doc("goals/"+ID).update(z=>real={...z,...fn(z)},nueva());propia=real}
     catch(e){
       propia=null;sonar.error();
       aviso(e.message==="turno"?"El tablero cambió. Míralo otra vez.":"No se guardó la jugada. Revisa tu conexión.",null,4000);
@@ -21,8 +23,8 @@ function base({ID,nombre,en=nombre,clave,nueva,acabo}){
   function otra(){
     const x=ahora();
     if(ocupado||!acabo(x))return;
-    const y={...nueva(x.n+1,x.ganadas),at:Date.now()};
-    manda(y,z=>{if(z.n!==x.n)throw new Error("turno");return {...y,ganadas:z.ganadas}});
+    const y={...nueva(x.n+1,x.ganadas),at:Date.now(),...(x.pas&&{pas:x.pas})};
+    manda(y,z=>{if(z.n!==x.n)throw new Error("turno");return {...y,ganadas:z.ganadas,...(z.pas&&{pas:z.pas})}});
   }
   function salta(){
     const x=ahora();
@@ -30,15 +32,14 @@ function base({ID,nombre,en=nombre,clave,nueva,acabo}){
     const f=z=>{if(z.n!==x.n||z.mov!==x.mov)throw new Error("turno");return {turno:sigue(z.turno),mov:z.mov+1,at:Date.now()}};
     manda({...x,...f(x)},f);
   }
-  async function avisale(w){
-    const text=`${corto(w)}, te toca en ${en}. Abre la app de las metas y haz tu jugada.`;
+  async function avisale(w,text=`${corto(w)}, te toca en ${en}. Abre la app de las metas y haz tu jugada.`){
     try{
       if(navigator.share)await navigator.share({text});
       else{await navigator.clipboard.writeText(text);aviso("Mensaje copiado",null,2500)}
     }catch(e){if(e.name!=="AbortError")prompt("Copia el mensaje:",text)}
   }
   const B={
-    ventana:null,ahora,manda,otra,
+    ventana:null,ahora,manda,otra,avisale,
     get ocupado(){return ocupado},
     toca(k){sonar.toque();({otra,salta,avisa:()=>avisale(ahora().turno)})[k]?.()},
     espera:x=>`<button class="save" data-k="avisa">Avisarle a ${corto(x.turno)}</button>`+(Date.now()-x.at>DIA?'<button class="otro" data-k="salta">Lleva más de un día. Saltar su turno</button>':""),
@@ -311,7 +312,228 @@ const tarjeta=()=>{
 return {B,abre,tarjeta,avisa:()=>B.pendiente(abre,titulo)};
 }
 
-const juegos=[cajas(),bingo()];
+function dijo(){
+// Cinco preguntas por partida. Cada quien responde en secreto y luego adivina de quién es cada respuesta.
+const nombre="¿Quién lo dijo?",RON=5,MAX=140;
+// {x} es una de las tres personas, por turnos. Se alternan con preguntas para todos.
+const BANCO=[
+  "¿Qué haría {x} con un millón de pesos hoy mismo?","¿Cuál es el mejor plan para un domingo en familia?",
+  "Si {x} fuera un animal, ¿cuál sería y por qué?","¿Qué es lo más raro que te has comido?",
+  "¿Cuál es la excusa favorita de {x}?","¿Qué regla pondrías en la casa desde hoy?",
+  "¿Qué superpoder le quedaría perfecto a {x}?","¿A qué lugar del mundo te irías mañana?",
+  "¿De qué tema podría hablar {x} por horas?","Si te ganas la lotería, ¿qué es lo primero que compras?",
+  "¿Qué título tendría la película de {x}?","¿Cuál ha sido tu momento más vergonzoso?",
+  "¿Qué se llevaría {x} a una isla desierta?","¿Qué invento le hace falta al mundo?",
+  "¿Cuál es la frase que más repite {x}?","¿Cuál es tu miedo más gracioso?",
+  "¿Qué le pediría {x} a un genio de la lámpara?","¿Qué comida no volverías a probar jamás?",
+  "¿Qué canción describe a {x}?","¿Qué nombre le pondrías a un perro nuevo?",
+  "¿Qué deja {x} siempre para mañana?","¿Cuál es tu recuerdo favorito de nosotros tres?",
+  "¿Qué trabajo raro haría muy bien {x}?","¿Qué mentira piadosa dijiste este mes?",
+  "¿Qué diría {x} si saliera en las noticias?","¿Qué harías en un día sin celular?",
+  "¿Qué comida le alegra el día a {x}?","¿Qué época visitarías en una máquina del tiempo?",
+  "¿Qué nunca puede faltar en la maleta de {x}?","¿Qué harías si fueras invisible por una hora?",
+  "¿Con qué se queda {x} sin poder parar de reír?","¿Cuál es la peor película que has visto?",
+  "¿Qué haría {x} si mandara en el país por un día?","¿Qué no puede faltar en tu fiesta ideal?",
+  "¿Cuál es el talento escondido de {x}?","¿Qué palabra usas demasiado?",
+  "¿Qué es lo primero que hace {x} al despertar?","¿Qué receta deberíamos aprender juntos?",
+  "¿Qué premio se ganaría {x} en esta familia?","¿Qué cosa pequeña te alegra el día?",
+  "¿Qué mira {x} en el celular por horas?","¿Qué le cambiarías a los lunes?",
+  "¿Qué cocinaría {x} para impresionar a una visita?","¿Qué locura harías en 2027?",
+  "¿A qué famoso invitaría {x} a comer y qué le serviría?","¿Qué ruido te desespera?",
+  "¿Qué haría {x} si se va la luz toda la noche?","¿Qué harías con un mes entero libre?",
+  "¿Qué es lo más terco que ha hecho {x}?","¿De qué compra te arrepientes?",
+  "¿Qué tarea le dejaría {x} a un robot?","¿Qué disfraz usarías en la próxima fiesta?",
+  "¿Qué le daría vergüenza a {x} en público?","¿Qué olor te hace feliz?",
+  "¿Qué regalo haría llorar de alegría a {x}?","¿Qué le dirías a tu yo de hace cinco años?",
+  "¿Qué aprendió la familia gracias a {x}?","¿Cómo se llamaría el grupo musical de los tres?",
+  "¿Qué va a lograr {x} en 2027?","¿Qué es lo que más agradeces de este año?"];
+const ids=tres.map(p=>p[0]),{esc}=X;
+const nueva=(n=1,ganadas={})=>({tipo:"juego",juego:"dijo",n,ronda:1,turno:null,resp:{},voto:{},pas:[],mov:0,at:0,ganadas});
+const acabo=x=>x.ronda>RON,cual=x=>(x.n-1)*RON+x.ronda,partida=p=>Math.ceil(p/RON);
+const pregunta=p=>{
+  const i=p-1,t=BANCO[i%BANCO.length],de=t.includes("{x}")?ids[(i+Math.floor(i/BANCO.length))%3]:null;
+  return {de,t:de?t.replace("{x}",corto(de)):t};
+};
+// Acertar vale 2. Cada respuesta que engaña a alguien le da 1 a quien la escribió.
+const puntos=(x,n,w,hasta=1/0)=>x.pas.filter(r=>partida(r.p)===n&&r.p<=hasta).reduce((s,r)=>s+(r.v[w]===true?2:0)+ids.filter(g=>g!==w&&r.r[w]&&r.v[g]===false).length,0);
+const lideres=x=>{const m=Math.max(...ids.map(w=>puntos(x,x.n,w)));return ids.filter(w=>puntos(x,x.n,w)===m)};
+const todas=x=>ids.every(w=>x.resp[w]);
+const faltan=x=>ids.filter(w=>todas(x)?x.voto[w]===undefined:!x.resp[w]);
+const lista=l=>l.map(corto).join(" y ");
+const listas=l=>l.length>2?`${corto(l[0])}, ${lista(l.slice(1))}`:lista(l);
+// Las dos respuestas ajenas salen en un orden que no delata a nadie y que no cambia al volver a abrir.
+const ajenas=(p,yo)=>{const o=ids.filter(w=>w!==yo);let h=Math.imul(p*3+ids.indexOf(yo)+1,0x9E3779B1);h=Math.imul(h^h>>>15,0x2C1B3C6D);return (h^h>>>13)&1?o.reverse():o};
+function cierra(x){
+  const p=cual(x),y={...x,pas:[...x.pas,{p,q:pregunta(p).t,r:x.resp,v:x.voto}].slice(-150),resp:{},voto:{},ronda:x.ronda+1,mov:x.mov+1,at:Date.now()};
+  if(acabo(y)){const g=lideres(y);if(g.length===1)y.ganadas={...x.ganadas,[g[0]]:(x.ganadas?.[g[0]]||0)+1}}
+  return y;
+}
+const misma=(x,p)=>{if(acabo(x)||cual(x)!==p)throw new Error("turno")};
+function responde(x,p,w,t){
+  misma(x,p);if(x.resp[w])throw new Error("turno");
+  return {...x,resp:{...x.resp,[w]:t},mov:x.mov+1,at:Date.now()};
+}
+function vota(x,p,w,bien){
+  misma(x,p);if(!todas(x)||x.voto[w]!==undefined)throw new Error("turno");
+  const y={...x,voto:{...x.voto,[w]:bien},mov:x.mov+1,at:Date.now()};
+  return faltan(y).length?y:cierra(y);
+}
+function sin(x,p,mov){misma(x,p);if(x.mov!==mov)throw new Error("turno");return cierra(x)}
+
+const B=base({ID:"juego-3",nombre,clave:"metas-dijo-turno",nueva,acabo}),{ahora,manda}=B;
+// Hasta qué pregunta ha visto las respuestas destapadas este celular.
+const visto=x=>+(lee("metas-dijo-visto")??Math.max(0,(x.pas.at(-1)?.p||0)-1));
+const porVer=x=>{const v=visto(x);return x.pas.filter(r=>r.p>v).slice(-3)};
+const titulo=x=>{const g=lideres(x);return g.length>1?"Empate":g[0]===A.yo?"Ganaste":`Ganó ${corto(g[0])}`};
+function final(x){
+  const g=lideres(x);
+  guarda("metas-dijo-fin",x.n);
+  Fiesta.celebra({tipo:"cumplir",titulo:nombre,who:g.length>1?"todos":g[0],grande:titulo(x),
+    frase:[...ids].sort((a,b)=>puntos(x,x.n,b)-puntos(x,x.n,a)).map(w=>`${corto(w)} ${puntos(x,x.n,w)}`).join(", "),botones:[["Otra partida",B.otra],["Ver los puntos"]]});
+}
+
+async function abre(){
+  if(!A.yo&&!await X.quien())return;
+  if(B.ventana)return;
+  const yo=A.yo,cap=X.capa("capsula juego dijo",nombre,"todos",`<div class="in">${X.cab(nombre)}
+    <div class="marca">${tres.map(([w,n])=>`<div data-who="${w}"><b>0</b><span>${n}</span><small></small></div>`).join("")}</div>
+    <div class="escena"></div></div>`,()=>{B.ventana=null;Fiesta.calla()});
+  const el=cap.el,q=s=>el.querySelector(s),marca=[...q(".marca").children],escena=q(".escena");
+  const pausa=ms=>new Promise(r=>setTimeout(r,Fiesta.quieto.matches?Math.min(ms,250):ms));
+  let vista="",rev=null,destapada=0,libro=false,elige=null;
+  const borrador=p=>{const [,k,t]=/^(\d+):([^]*)$/.exec(lee("metas-dijo-borrador")||"")||[];return +k===p?t:""};
+  const actual=p=>cabeza(p,pregunta(p).t,pregunta(p).de);
+  const cabeza=(p,t,de)=>`<div class="pregunta"${de?` data-who="${de}"`:""}><small>Pregunta ${(p-1)%RON+1} de ${RON}</small><p>${esc(t)}</p></div>`;
+  const pie=h=>`<div class="pie">${h}</div>`,boton=(k,t,off)=>`<button class="save" data-k="${k}"${off?" disabled":""}>${t}</button>`;
+  const recuerdos=x=>x.pas.some(r=>r.p<=visto(x))?'<button class="otro" data-k="libro">Ver respuestas pasadas</button>':"";
+  const dicho=(w,t,tapa,extra="")=>`<div class="dicho" data-de="${tapa?"":w}"${tapa?"":` data-who="${w}"`}><p>${esc(t)}</p>${extra||`<b class="autor">${tapa?"?":corto(w)}</b>`}</div>`;
+
+  function arma(clave,html){if(clave===vista)return false;vista=clave;escena.innerHTML=html;el.scrollTop=0;return true}
+  function pinta(){
+    const x=ahora(),nuevas=porVer(x),espera=B.ocupado&&nuevas.length;
+    if(!rev&&!espera&&nuevas.length&&!libro){rev=nuevas[0];destapada=0}
+    const n=rev?partida(rev.p):x.n,hasta=rev?rev.p-(destapada?0:1):espera?nuevas[0].p-1:1/0,fin=!rev&&!espera&&acabo(x),deben=rev||espera||fin?[]:faltan(x);
+    marca.forEach(d=>{
+      const w=d.dataset.who,p=puntos(x,n,w,hasta),b=d.firstChild;
+      if(b.textContent!==String(p)){if(+b.textContent<p&&destapada)Fiesta.chispa(b,10);b.textContent=p}
+      d.classList.toggle("va-el",fin?lideres(x).includes(w):deben.includes(w));
+      d.lastChild.textContent=rev||espera?"":fin?`${x.ganadas?.[w]||0} ${x.ganadas?.[w]===1?"ganada":"ganadas"}`:deben.includes(w)?"Falta":todas(x)?"Adivinó":"Respondió";
+    });
+    if(espera)return arma("guarda",`<p class="va" role="status">Recogiendo las respuestas</p>`);
+    if(rev)return revela(x);
+    if(libro)return arma("libro"+x.pas.length,`<div class="libro">${[...x.pas].reverse().filter(r=>r.p<=visto(x)).map(r=>`<section><h3>${esc(r.q)}</h3>${ids.filter(w=>r.r[w]).map(w=>`<p data-who="${w}"><b>${corto(w)}</b>${esc(r.r[w])}</p>`).join("")}</section>`).join("")}</div>${pie(boton("cierralibro","Volver al juego"))}`);
+    if(fin){
+      arma("fin"+x.n,`<p class="va" role="status">${titulo(x)}</p>${pie(boton("otra","Otra partida")+recuerdos(x))}`);
+      if(lee("metas-dijo-fin")!==String(x.n)&&!B.ocupado)setTimeout(()=>{const y=ahora();if(cap.vivo&&acabo(y)&&!porVer(y).length&&lee("metas-dijo-fin")!==String(y.n))final(y)},400);
+      return;
+    }
+    const p=cual(x),{de}=pregunta(p);
+    if(deben.includes(yo)){
+      if(!todas(x)){
+        const nota=de===yo?"Es sobre ti. Escribe como si no fueras tú y que no te descubran.":"Nadie verá quién lo escribió. Intenta que no te descubran.";
+        if(!arma("escribe"+p,actual(p)+`<label class="hoja"><textarea maxlength="${MAX}" rows="3" placeholder="Tu respuesta secreta" aria-label="Tu respuesta secreta" enterkeyhint="done"></textarea><small></small></label>${pie(boton("responde","Guardar en secreto",1)+`<p class="nota">${nota}</p>`+(p>1?"":'<p class="nota">Cuando respondan los tres, adivinan de quién es cada respuesta. Acertar da 2 puntos y engañar a alguien da 1.</p>')+recuerdos(x))}`))return;
+        const t=q("textarea");t.value=borrador(p);
+        t.oninput=()=>{guarda("metas-dijo-borrador",p+":"+t.value);cuenta()};
+        t.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();t.blur();q('[data-k="responde"]').click()}};
+        const cuenta=()=>{q(".hoja small").textContent=`${t.value.length} de ${MAX}`;q('[data-k="responde"]').disabled=!t.value.trim()};
+        cuenta();
+      }else{
+        const o=ajenas(p,yo);
+        if(!arma("adivina"+p,actual(p)+`<p class="va" role="status">¿Quién escribió cada una?</p>`+o.map((w,i)=>dicho(w,x.resp[w],true,`<div class="quien" role="group" aria-label="¿De quién es?">${ids.filter(g=>g!==yo).map(g=>`<button data-i="${i}" data-g="${g}" data-who="${g}" aria-pressed="false">${corto(g)}</button>`).join("")}</div>`)).join("")+dicho(yo,x.resp[yo],false,'<b class="autor">La tuya</b>')+pie(boton("vota","Confirmar",1))))return;
+        elige=null;
+      }
+      return;
+    }
+    const tarde=!B.ocupado&&Date.now()-x.at>DIA,clave=`espera${p}${todas(x)}${deben}${tarde}`;
+    arma(clave,actual(p)+dicho(yo,x.resp[yo],false,'<b class="autor">La tuya</b>')+`<p class="va" role="status">${deben.length>1?"Faltan":"Falta"} ${listas(deben)}</p>`+
+      pie(boton("recuerda",`${deben.length>1?"Avisarles":"Avisarle"} a ${listas(deben)}`)+(tarde?`<button class="otro" data-k="sin">Pasó más de un día. Seguir sin ${listas(deben)}</button>`:"")+
+      `<p class="nota">Puedes cerrar la app. ${todas(x)?"Las respuestas se destapan cuando adivinen los tres.":"Te toca adivinar cuando respondan los tres."}</p>`+recuerdos(x)));
+  }
+
+  // Destapa la pregunta cerrada: primero se leen, luego sale quién escribió cada una y qué ganó cada quien.
+  function revela(x){
+    const r=rev,completa=ids.every(w=>r.r[w]),orden=[...ajenas(r.p,yo),yo].filter(w=>r.r[w]);
+    if(!arma("revela"+r.p,cabeza(r.p,r.q,pregunta(r.p).de)+orden.map(w=>dicho(w,r.r[w],completa&&w!==yo,"")).join("")+`<p class="va" role="status"></p><ul class="gana"></ul>`+pie(completa?boton("destapa","Destapar"):"")))return;
+    if(!completa)termina(r,`Se cerró sin ${listas(ids.filter(w=>!r.r[w]))}`);
+  }
+  function termina(r,t){
+    guarda("metas-dijo-visto",r.p);destapada=1;
+    const x=ahora(),ultima=r.p%RON===0&&partida(r.p)===x.n&&!porVer(x).length;
+    q(".va").textContent=t;q(".pie").innerHTML=boton("sigue",ultima?"Ver quién ganó":"Siguiente pregunta");
+    pinta();
+  }
+  async function destapa(){
+    const r=rev,o=ajenas(r.p,yo),cartas=[...escena.querySelectorAll(".dicho")];
+    q(".pie").innerHTML=boton("","Destapando",1);
+    for(let i=0;i<2;i++){
+      sonar.carga?.(.5);await pausa(i?700:900);
+      if(!cap.vivo||rev!==r)return;
+      const d=cartas[i];d.dataset.who=o[i];d.classList.add("sale");d.querySelector(".autor").textContent=corto(o[i]);
+      sonar.sello();Fiesta.chispa(d.querySelector(".autor"),16);Fiesta.di(`Lo dijo ${corto(o[i])}`);
+      q(".va").textContent=`Lo dijo ${corto(o[i])}`;
+      await pausa(1500);
+    }
+    if(!cap.vivo||rev!==r)return;
+    const filas=[r.v[yo]===undefined?["No alcanzaste a adivinar",0]:r.v[yo]?["Acertaste quién era quién",2]:["Te confundieron",0],
+      ...ids.filter(w=>w!==yo&&r.v[w]!==undefined).map(w=>r.v[w]?[`${corto(w)} te descubrió`,0]:[`Engañaste a ${corto(w)}`,1])];
+    const suma=filas.reduce((s,f)=>s+f[1],0);
+    q(".gana").innerHTML=filas.map(([t,p],i)=>`<li class="${p?"si":""}" style="animation-delay:${i*.18}s"><span>${t}</span><b>${p?"+"+p:"0"}</b></li>`).join("");
+    filas.forEach((f,i)=>f[1]&&setTimeout(()=>cap.vivo&&sonar.moneda(),i*180));
+    termina(r,suma?`Ganas ${suma} ${suma===1?"punto":"puntos"}`:"Esta vez, cero puntos");
+    q(".pie").scrollIntoView({block:"end",behavior:Fiesta.quieto.matches?"auto":"smooth"});
+  }
+
+  escena.onclick=e=>{
+    const g=e.target.closest("[data-g]"),k=e.target.closest("[data-k]")?.dataset.k,x=ahora(),p=cual(x);
+    if(g){
+      // Elegir un nombre deja el otro para la otra respuesta.
+      const otros=ids.filter(w=>w!==yo);
+      elige=+g.dataset.i?[otros.find(w=>w!==g.dataset.g),g.dataset.g]:[g.dataset.g,otros.find(w=>w!==g.dataset.g)];
+      sonar.elegir(ids.indexOf(g.dataset.g)*2);
+      escena.querySelectorAll("[data-g]").forEach(b=>b.setAttribute("aria-pressed",elige[b.dataset.i]===b.dataset.g));
+      q('[data-k="vota"]').disabled=false;return;
+    }
+    if(!k||(B.ocupado&&k!=="libro"&&k!=="cierralibro"))return;
+    if(k==="responde"){
+      const t=q("textarea").value.replace(/\s+/g," ").trim();
+      if(!t)return;
+      sonar.carta();manda(responde(x,p,yo,t),z=>responde(z,p,yo,t));
+    }else if(k==="vota"){
+      if(!elige)return;
+      const o=ajenas(p,yo),bien=elige.every((w,i)=>w===o[i]);
+      sonar.sello();Fiesta.di(" ",0);manda(vota(x,p,yo,bien),z=>vota(z,p,yo,bien));
+    }else if(k==="sin"){const m=x.mov;sonar.toque();manda(sin(x,p,m),z=>sin(z,p,m))}
+    else if(k==="recuerda"){
+      const f=faltan(x),que=todas(x)?["falta que adivines","falta que adivinen"]:["falta tu respuesta","faltan sus respuestas"];
+      sonar.toque();if(f.length)B.avisale(f[0],`${listas(f)}, ${que[f.length>1?1:0]} en el juego ${nombre} Abre la app de las metas.`);
+    }
+    else if(k==="destapa"){sonar.toque();Fiesta.di(" ",0);destapa()}
+    else if(k==="sigue"){sonar.paso();rev=null;destapada=0;pinta()}
+    else if(k==="libro"||k==="cierralibro"){sonar.toque();libro=k==="libro";pinta()}
+    else B.toca(k);
+  };
+  B.ventana={pinta};B.sinAviso();pinta();
+}
+// Qué le toca hacer a este celular, para la tarjeta y para el aviso.
+function toca(x){
+  if(!A.yo)return null;
+  if(porVer(x).length)return ["ver"+x.pas.at(-1).p,"Ya se sabe quién lo dijo"];
+  if(acabo(x)||(x.n===1&&!x.mov)||!faltan(x).includes(A.yo))return null;
+  return todas(x)?["adivina"+cual(x),"Te toca adivinar quién lo dijo"]:["escribe"+cual(x),`Te falta responder en ${nombre}`];
+}
+function avisa(){
+  const t=toca(ahora());
+  if(!t||lee("metas-dijo-turno")===t[0])return false;
+  guarda("metas-dijo-turno",t[0]);aviso(t[1],abre,8000,t[0].startsWith("ver")?"Ver":"Jugar");return true;
+}
+const tarjeta=()=>{
+  const x=ahora(),t=toca(x),f=acabo(x)?[]:faltan(x);
+  return {k:"dijo",mio:!!t,titulo:nombre,texto:t?(t[0].startsWith("escribe")?"Te falta responder":t[1]):acabo(x)?titulo(x)+". Toca para la revancha.":x.n===1&&!x.mov?"Respuestas secretas entre los tres":`${f.length>1?"Faltan":"Falta"} ${listas(f)}`};
+};
+return {B,abre,tarjeta,avisa};
+}
+
+const juegos=[cajas(),bingo(),dijo()];
 // Al llegar datos: refresca el tablero abierto o avisa de un solo juego a la vez.
 function llega(){
   const v=juegos.find(j=>j.B.ventana);
@@ -319,5 +541,5 @@ function llega(){
   if(!A.yo||document.querySelector("dialog[open],.capa,#intro")||Fiesta.abierta)return;
   juegos.some(j=>j.avisa());
 }
-return {llega,abre:k=>juegos[k==="bingo"?1:0].abre(),tarjetas:()=>juegos.map(j=>j.tarjeta())};
+return {llega,abre:k=>juegos[["cajas","bingo","dijo"].indexOf(k)].abre(),tarjetas:()=>juegos.map(j=>j.tarjeta())};
 };
