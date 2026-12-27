@@ -204,9 +204,20 @@ body[data-who=todos] .hoy:not(.ok),body[data-who=todos] .tick{--c:light-dark(#2a
 .apl{display:flex;flex-wrap:wrap;gap:4px 12px;flex:1 1 140px;font-size:15px;font-weight:600;overflow-wrap:anywhere}
 .fel{min-height:44px}
 #tip{display:flex;align-items:center;gap:12px;min-height:52px;margin:6px 0 0;font-weight:600;font-size:15px;line-height:1.4;padding:4px 4px 4px 14px;border-radius:18px;background:color-mix(in srgb,var(--on) 13%,transparent);animation:entra .5s var(--out)}
-.modo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.modo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .modo .chip span{flex-direction:column;gap:0;min-height:64px;text-align:center;line-height:1.25;padding:8px}
 .modo small{font-weight:400;font-size:13px}
+#f-sug{margin-top:8px;padding:0 16px;border-radius:15px;background:var(--dim);font-weight:600;font-size:15px}
+.pasos{display:grid;grid-column:1/-1;gap:2px;padding:6px 0 4px}
+.pasos[hidden]{display:none}
+.pasos button{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:center;min-height:46px;padding:6px 4px;text-align:left;font-size:16px;line-height:1.35;border-radius:14px}
+.pasos button:active{background:var(--dim)}
+.pasos i{display:grid;place-items:center;width:28px;height:28px;border-radius:10px;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--soft) 55%,transparent);color:transparent;transition:background .25s,box-shadow .25s}
+.pasos i svg{width:18px;height:18px}
+.pasos span{overflow-wrap:anywhere;text-decoration:line-through 2px transparent;transition:text-decoration-color .35s,color .3s}
+.pasos .si i{background:var(--c);color:var(--on);box-shadow:none;animation:late .5s var(--out)}
+.pasos .si span{color:var(--soft);text-decoration-color:currentColor}
+.pasos .mas{display:block;min-height:44px;padding:0 4px 0 44px;color:var(--soft);font-weight:600;font-size:15px}
 
 /* Celebraciones */
 #fiesta .aro{position:absolute;left:50%;top:42%;width:36vmin;height:36vmin;margin:-18vmin;border-radius:50%;border:3px solid var(--on);opacity:0;animation:aro 1.5s .15s var(--out);pointer-events:none}
@@ -496,7 +507,9 @@ body:has(.capa),body:has(dialog[open]){overflow:hidden}
   <fieldset id="f-modo"><legend>¿Cómo la vas a medir?</legend><div class="modo">
     <label class="chip"><input type="radio" name="modo" value="paso" checked><span>Por avance<small>De 0 a 100%</small></span></label>
     <label class="chip"><input type="radio" name="modo" value="dia"><span>Día a día<small>Con racha</small></span></label>
+    <label class="chip"><input type="radio" name="modo" value="lista"><span>Por pasos<small>Tachas la lista</small></span></label>
   </div></fieldset>
+  <div id="f-lista" hidden><label class="f">Escribe un paso en cada línea<textarea id="f-pasos" rows="5" maxlength="3000"></textarea></label><button type="button" id="f-sug">Darme un ejemplo</button></div>
   <fieldset id="f-dias" hidden><legend>¿Cuántos días en total?</legend><div class="chips" id="f-obj"></div></fieldset>
   <label class="f">Nota o primer paso (opcional)<textarea id="f-note" rows="2" maxlength="600"></textarea></label>
   <p id="f-bor" hidden>Recuperamos lo que habías escrito. <button type="button">Empezar de cero</button></p>
@@ -512,6 +525,6 @@ body:has(.capa),body:has(dialog[open]){overflow:hidden}
 <script src="fiesta.js?v=4"></script>
 <script src="extras.js?v=7"></script>
 <script src="juegos.js?v=3"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

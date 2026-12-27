@@ -31,8 +31,10 @@ const pct=g=>Math.min(100,Math.max(0,Number(g.progress)||0));
 const hecha=g=>pct(g)>=100;
 const mine=w=>goals.filter(g=>g.who===w);
 const suma=g=>tres.reduce((s,[w])=>s+(Number(g.partes?.[w])||0),0);
+// Una meta por pasos avanza sola al tachar su lista: {t:texto,h:hecho}.
+const porPasos=x=>!!x.lista&&!x.diaria&&x.who!=="todos"&&Array.isArray(x.pasos)&&x.pasos.length>0;
 const calc=x=>{
-  const n=x.who==="todos"?suma(x)/(x.total||10):x.diaria?(x.dias||[]).length/(x.obj||30):null;
+  const n=porPasos(x)?x.pasos.filter(p=>p.h).length/x.pasos.length:x.who==="todos"?suma(x)/(x.total||10):x.diaria?(x.dias||[]).length/(x.obj||30):null;
   return n===null?pct(x):n>=1?100:Math.min(99,Math.floor(n*100));
 };
 const cierre=(x,t,quien)=>{const p=calc(x);return p<100?{progress:p,doneAt:0}:hecha(x)?{progress:100}:{progress:100,doneAt:t,doneBy:quien}};
@@ -82,9 +84,22 @@ async function avanzar(g,v){
 }
 const antes=new Map();
 function desmarcar(g){
+  if(porPasos(g))return marcarPaso(g,g.pasos.length-1);
   sonar.cerrar();
   if(g.diaria&&(g.dias||[]).includes(dia()))return marcarDia(g);
   return cambiar(g,()=>({progress:g.diaria?99:antes.get(g.id)??0,doneAt:0}));
+}
+async function marcarPaso(g,i){
+  const p=g.pasos[i],t=Date.now(),quien=yo||g.who;if(!p)return;
+  const h=!p.h,tarea=cambiar(g,x=>{
+    const l=(x.pasos||[]).map(a=>({...a})),k=l[i]?.t===p.t?i:l.findIndex(a=>a.t===p.t);
+    if(k>=0)l[k].h=h;
+    return {pasos:l,...cierre({...x,pasos:l},t,quien)};
+  });
+  if(!h){sonar.cerrar();return tarea}
+  Fiesta.chispa(rows.get(g.id).querySelector(`.pasos [data-i="${i}"] i`)||rows.get(g.id).firstChild,16);
+  sonar.racha(g.pasos.filter(a=>a.h).length);
+  if(await tarea&&hecha(g))festeja(g);
 }
 const semana=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
 const hitos=[3,7,14,21,30,50,100,200,300,365];
@@ -157,6 +172,7 @@ function makeRow(id){
   const li=document.createElement("li"),g=()=>goals.find(x=>x.id===id);
   li.innerHTML=`<button class="tick"><svg class="ring" viewBox="0 0 54 54" aria-hidden="true"><circle class="a" cx="27" cy="27" r="25"/><circle class="b" cx="27" cy="27" r="25" pathLength="100"/><circle class="c" cx="27" cy="27" r="25" pathLength="100"/></svg><span class="ic"></span></button><button class="open"><strong></strong><span class="meta"></span><span class="note"></span></button>
 <div class="bar"><input type="range" min="0" max="100" step="10"><output></output></div>
+<div class="pasos" hidden></div>
 <div class="dias"><div class="sem"></div><p></p><button class="hoy"></button></div>
 <div class="eq"><div class="tri">${tres.map(p=>`<i data-who="${p[0]}"></i>`).join("")}</div><p class="ley">${tres.map(p=>`<span data-who="${p[0]}"></span>`).join("")}</p><button class="hoy">Aportar</button></div>
 <div class="gala"><button class="fotito"></button><div class="apl"></div><button class="fel">Felicitar</button></div>`;
@@ -164,7 +180,7 @@ function makeRow(id){
   let para,reloj,lleno=false,ultimo=0;
   const suelta=()=>{clearTimeout(reloj);para?.();para=null;t.classList.remove("carga")};
   const cumple=()=>{const x=g();if(x&&!hecha(x)){antes.set(id,pct(x));avanzar(x,100)}};
-  const simple=x=>x&&!hecha(x)&&!x.diaria&&x.who!=="todos";
+  const simple=x=>x&&!hecha(x)&&!x.diaria&&!porPasos(x)&&x.who!=="todos";
   t.onpointerdown=e=>{
     lleno=false;
     if(e.button||!simple(g()))return;
@@ -179,6 +195,7 @@ function makeRow(id){
     if(x.who==="todos")return aportar(x);
     if(hecha(x))return desmarcar(x);
     if(x.diaria)return marcarDia(x);
+    if(porPasos(x))return marcarPaso(x,x.pasos.findIndex(p=>!p.h));
     if(!e.detail||Date.now()-ultimo<2500){ultimo=0;return cumple()}
     ultimo=Date.now();sonar.toque();
     aviso("Mantén presionado para cumplirla",null,2500);
@@ -187,25 +204,40 @@ function makeRow(id){
   r.oninput=()=>{q("output").textContent=r.value+"%";li.style.setProperty("--v",r.value);sonar.paso(+r.value)};
   r.onchange=()=>{const x=g();if(x){antes.set(id,Math.min(90,pct(x)));avanzar(x,+r.value)}};
   q(".sem").onclick=e=>{const x=g();if(x&&e.target.closest(".ayer"))marcarDia(x,1)};
+  q(".pasos").onclick=e=>{const b=e.target.closest("button"),x=g();if(!b||!x)return;if(b.dataset.i)return marcarPaso(x,+b.dataset.i);li.toggleAttribute("data-todo");sonar.toque();pinta(li,x)};
   q(".dias .hoy").onclick=()=>marcarDia(g());
   q(".eq .hoy").onclick=()=>aportar(g());
   q(".fotito").onclick=()=>{const x=g();x.mini?X.verFoto(x):X.foto(x)};
   q(".fel").onclick=async()=>{if(await soy())X.hoja("Felicitar a "+(g().who==="todos"?"los tres":corto(g().who)),c=>reaccion(g(),c))};
   return li;
 }
+// Lista larga: se ve el último paso tachado y los que siguen.
+function pintaPasos(li,g){
+  const caja=li.querySelector(".pasos"),l=g.pasos,larga=l.length>5,todo=!larga||li.hasAttribute("data-todo");
+  const sigue=l.findIndex(p=>!p.h),de=todo?0:Math.max(0,Math.min(sigue-1,l.length-4)),ver=l.map((p,i)=>i).slice(de,todo?undefined:de+4);
+  const k=JSON.stringify([todo,ver.map(i=>[i,l[i].t])]);
+  if(caja.dataset.k!==k){
+    caja.dataset.k=k;
+    caja.replaceChildren(...ver.map(i=>{const b=document.createElement("button");b.dataset.i=i;b.innerHTML="<i>"+icon(check)+"</i><span></span>";b.lastChild.textContent=l[i].t;return b}));
+    if(larga){const b=document.createElement("button");b.className="mas";b.textContent=todo?"Ver menos":`Ver los ${l.length} pasos`;b.setAttribute("aria-expanded",todo);caja.append(b)}
+  }
+  for(const b of caja.children)if(b.dataset.i){const h=!!l[b.dataset.i].h;b.classList.toggle("si",h);b.setAttribute("aria-pressed",h)}
+}
 function pinta(li,g){
-  const q=s=>li.querySelector(s),p=pct(g),ok=p>=100,eq=g.who==="todos",d=!!g.diaria&&!eq,n=d?racha(g):0;
+  const q=s=>li.querySelector(s),p=pct(g),ok=p>=100,eq=g.who==="todos",d=!!g.diaria&&!eq,n=d?racha(g):0,ps=porPasos(g);
   li.classList.toggle("done",ok);li.classList.toggle("diaria",d);li.style.setProperty("--v",p);
   li.toggleAttribute("data-zero",!p);
   const ic=ok?icon(check):d?icon(flama)+(n?`<b>${n}</b>`:""):eq?icon(mas):icon((cats[g.cat]||cats.Personal)[0]);
   if(q(".ic").innerHTML!==ic&&q(".ic").dataset.k!==ic){q(".ic").innerHTML=ic;q(".ic").dataset.k=ic}
   li.toggleAttribute("data-fuego",n>0);
-  q(".tick").setAttribute("aria-label",ok&&!eq?`Desmarcar ${g.title}`:d?`Marcar hoy: ${g.title}`:eq?`Aportar a ${g.title}`:`Cumplir ${g.title}`);
+  q(".tick").setAttribute("aria-label",ok&&!eq?`Desmarcar ${g.title}`:d?`Marcar hoy: ${g.title}`:eq?`Aportar a ${g.title}`:ps?`Tachar el paso que sigue: ${g.title}`:`Cumplir ${g.title}`);
   q(".open strong").textContent=g.title;
   q(".meta").textContent=[g.cat,g.month?months[g.month-1]:""].filter(Boolean).join(", ");
   q(".note").textContent=g.note||"";q(".note").hidden=!g.note;
   const r=q("input");
-  q(".bar").hidden=ok||d||eq;
+  if(ps&&!ok)q(".meta").textContent+=`. ${g.pasos.filter(x=>x.h).length} de ${g.pasos.length} pasos`;
+  q(".pasos").hidden=ok||!ps;if(ps&&!ok)pintaPasos(li,g);
+  q(".bar").hidden=ok||d||eq||ps;
   if(!r.matches(":active")){r.value=p;q("output").textContent=p+"%"}
   r.setAttribute("aria-label","Avance de "+g.title);
   q(".dias").hidden=ok||!d;
@@ -272,8 +304,10 @@ function consejo(all){
   if(who===yo&&vivo){
     const d=all.find(g=>g.diaria&&!hecha(g)&&!(g.dias||[]).includes(dia()));
     if(d)return [`Hoy falta: ${d.title}`,"Hecho",()=>marcarDia(d)];
+    const ps=all.find(g=>porPasos(g)&&!hecha(g)&&pct(g)),i=ps?ps.pasos.findIndex(p=>!p.h):-1;
     const j=J.tarjetas().find(x=>x.mio);
     if(j)return [`Te toca en ${j.titulo}`,"Jugar",()=>J.abre(j.k)];
+    if(i>=0)return [`Sigue: ${ps.pasos[i].t}`,"Hecho",()=>marcarPaso(ps,i)];
   }
   if(!all.length)return "";
   const d=all.find(g=>g.diaria&&!hecha(g)&&!(g.dias||[]).includes(dia()));
@@ -343,19 +377,21 @@ const pista=()=>{
   $("f-title").placeholder="Ej.: "+(eq?"Viaje de los tres":cats[f.cat.value][1]);
   $("f-modo").hidden=eq||!!(g&&pct(g));
   $("f-dias").hidden=eq||f.modo.value!=="dia";
+  const li=!eq&&f.modo.value==="lista";$("f-lista").hidden=!li;$("f-pasos").required=li;$("f-sug").hidden=!!$("f-pasos").value.trim();
   $("f-eq").hidden=!eq;$("f-total").required=eq;
 };
 let original="",listoForm=false;
-const estado=()=>JSON.stringify([$("f-title").value,f.cat.value,f.month.value,$("f-note").value,f.modo.value,f.obj.value,$("f-total").value]);
+const estado=()=>JSON.stringify([$("f-title").value,f.cat.value,f.month.value,$("f-note").value,f.modo.value,f.obj.value,$("f-total").value,$("f-pasos").value]);
+const lineas=()=>[...new Set($("f-pasos").value.split("\n").map(t=>t.replace(/^\s*(?:[-*•]|\d+[.)])\s+/,"").trim().slice(0,120)).filter(Boolean))].slice(0,30);
 // Lo escrito y no guardado no se pierde al cerrar.
-const campos=()=>{const t=$("f-total").value;return{title:$("f-title").value,cat:f.cat.value,month:+f.month.value,note:$("f-note").value,diaria:f.modo.value==="dia",obj:+f.obj.value,total:t===""?"":cifra(t)}};
+const campos=()=>{const t=$("f-total").value;return{title:$("f-title").value,cat:f.cat.value,month:+f.month.value,note:$("f-note").value,diaria:f.modo.value==="dia",obj:+f.obj.value,lista:f.modo.value==="lista",pasos:lineas().map(t=>({t,h:false})),total:t===""?"":cifra(t)}};
 const borrador=w=>{try{return JSON.parse(lee("metas-borrador-meta"))?.[w]}catch{}};
 const guardaBorrador=(w,d)=>{let b;try{b=JSON.parse(lee("metas-borrador-meta"))}catch{}b=b||{};if(d)b[w]=d;else delete b[w];guarda("metas-borrador-meta",JSON.stringify(b))};
 let formWho=who;
 function llena(d){
   $("f-title").value=d.title||"";f.cat.value=cats[d.cat]?d.cat:"Personal";
   f.month.value=String(d.month||0);$("f-note").value=d.note||"";
-  f.modo.value=d.diaria?"dia":"paso";f.obj.value=String(d.obj||30);
+  f.modo.value=d.diaria?"dia":d.lista?"lista":"paso";$("f-pasos").value=(d.pasos||[]).map(p=>p.t).join("\n");f.obj.value=String(d.obj||30);
   $("f-total").value=d.total===""?"":num(d.total||10);
   pista();
 }
@@ -373,6 +409,10 @@ function openForm(g,idea,cambios){
   $("dlg").showModal();$("dlg").scrollTop=0;
   $(d.title?"dt":"f-title").focus();
 }
+// Pasos de ejemplo según la categoría, para no empezar en blanco.
+const sugeridos={Personal:["Decidir el primer paso","Separar 20 minutos en la semana","Hacer una primera prueba","Mostrarle el avance a alguien"],Familia:["Hablarlo entre todos","Escoger la fecha","Repartir quién hace qué","Hacerlo y tomar la foto"],Salud:["Escoger el horario","Hacer la primera semana","Completar un mes","Medir cómo me siento"],Estudio:["Escoger el curso o libro","Terminar la primera parte","Llegar a la mitad","Terminar y celebrar"],Trabajo:["Definir qué quiero lograr","Hacer la primera versión","Pedir una opinión","Entregarlo"],Dinero:["Saber cuánto necesito","Separar el primer aporte","Llegar a la mitad","Completar el monto"],Viajes:["Escoger el destino","Calcular cuánto cuesta","Reservar","Hacer la maleta"]};
+$("f-sug").onclick=()=>{$("f-pasos").value=sugeridos[f.cat.value].join("\n");sonar.avance();pista()};
+$("f-pasos").oninput=()=>{$("f-sug").hidden=!!$("f-pasos").value.trim()};
 const cierraForm=()=>{sonar.cerrar();$("dlg").close()};
 $("dlg").addEventListener("close",()=>{
   const id=editId,w=formWho,cambio=!listoForm&&estado()!==original,d=campos();listoForm=false;
@@ -392,19 +432,22 @@ $("form").onsubmit=async e=>{
   const title=$("f-title").value.trim(),eq=$("form").dataset.eq==="1",total=cifra($("f-total").value);
   if(!title){$("f-title").value="";$("f-title").reportValidity();return}
   if(eq&&!total){$("f-total").value="";$("f-total").reportValidity();return}
+  const lista=!eq&&f.modo.value==="lista",pasos=lineas();
+  if(lista&&!pasos.length){$("f-pasos").value="";$("f-pasos").reportValidity();return}
   if($("f-save").disabled)return;
   const data={title,cat:f.cat.value,month:+f.month.value,note:$("f-note").value.trim()},diaria=!eq&&f.modo.value==="dia",obj=+f.obj.value;
   const nueva=!editId,texto=$("f-save").textContent,t=Date.now(),de=who;
   $("f-save").disabled=true;$("f-save").textContent="Guardando…";
   const ok=await write(()=>nueva
-    ?db.doc("goals/"+crypto.randomUUID()).set({...data,...(eq?{total,partes:{}}:diaria?{diaria:true,dias:[],obj}:{}),who:de,progress:0,createdAt:t})
+    ?db.doc("goals/"+crypto.randomUUID()).set({...data,...(eq?{total,partes:{}}:diaria?{diaria:true,dias:[],obj}:lista?{lista:true,pasos:pasos.map(t=>({t,h:false}))}:{}),who:de,progress:0,createdAt:t})
     :db.doc("goals/"+editId).update(x=>{
       const c={...data};
       if(x.who==="todos")c.total=total;
       else if(diaria){c.diaria=true;c.obj=obj;c.dias=x.dias||[]}
-      else if(x.diaria)c.diaria=false;
+      else if(lista)Object.assign(c,{lista:true,diaria:false,pasos:pasos.map(t=>({t,h:!!x.pasos?.find(p=>p.t===t)?.h}))});
+      else{if(x.diaria)c.diaria=false;if(x.lista)c.lista=false}
       const y={...x,...c};
-      return c.total||c.diaria?{...c,...cierre(y,t,yo||x.who)}:c;
+      return c.total||c.diaria||c.lista?{...c,...cierre(y,t,yo||x.who)}:c;
     }));
   $("f-save").disabled=false;$("f-save").textContent=texto;
   if(!ok){$("dt").textContent="No se guardó, intenta otra vez";$("dlg").scrollTop=0;return}
