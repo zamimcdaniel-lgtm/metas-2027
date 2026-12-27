@@ -139,6 +139,14 @@ form{padding:20px 18px max(20px,env(safe-area-inset-bottom));display:grid;gap:20
 fieldset{border:0;margin:0;padding:0}
 legend{font-weight:600;font-size:15px;padding:0;margin-bottom:8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+form.avisa{display:grid;gap:20px;padding:0}
+.avisa .siete{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.avisa .horas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.avisa .chip span{padding:0 4px}
+.avisa .horas .chip span{flex-direction:column;gap:2px;min-height:64px}
+.avisa small{font-weight:400;font-size:14px}
+.avisa a{display:grid;font-weight:600;place-items:center;text-align:center;text-decoration:none}
+.avisa .otro{color:var(--ink);font-weight:600;min-height:48px;margin-top:-10px;text-decoration:underline;text-underline-offset:3px}
 .months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .months label:first-child{grid-column:1/-1}
 .chip input{position:absolute;opacity:0;pointer-events:none}
@@ -155,7 +163,7 @@ legend{font-weight:600;font-size:15px;padding:0;margin-bottom:8px}
 .tira b{overflow-wrap:anywhere}
 .tira button{min-height:44px;padding:0 16px;border-radius:22px;font-weight:600;color:inherit;background:color-mix(in srgb,currentColor 16%,transparent)}
 #f-bor{margin:0;color:var(--soft);font-size:15px;line-height:1.45}
-#f-bor button{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+#f-bor button{padding:0;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px}
 #f-del{color:var(--soft);justify-self:center;padding-inline:20px}
 
 #toast{position:fixed;inset:auto 0 calc(96px + env(safe-area-inset-bottom)) 0;margin:auto;width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:light-dark(#fff,#18141a);border-radius:18px;padding:4px 8px 4px 18px;display:flex;align-items:center;gap:10px;min-height:52px;font-weight:600;z-index:3;animation:entra .4s var(--out)}
@@ -538,6 +546,7 @@ body:has(.capa),body:has(dialog[open]){overflow:hidden}
 <dialog id="dlg" aria-labelledby="dt"><form id="form">
   <div class="fh"><h2 id="dt" tabindex="-1">Nueva meta</h2><button type="button" id="f-cancel" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <label class="f">¿Qué quieres lograr?<input id="f-title" required maxlength="140" autocomplete="off" enterkeyhint="done"></label>
+  <p id="f-bor" hidden>Recuperamos lo que habías escrito. <button type="button">Empezar de cero</button></p>
   <fieldset><legend>Categoría</legend><div class="chips" id="f-cat"></div></fieldset>
   <fieldset><legend>Para cuándo</legend><div class="months" id="f-month"></div></fieldset>
   <label class="f" id="f-eq" hidden>¿Cuánto quieren reunir entre los tres?<input id="f-total" inputmode="decimal" autocomplete="off" maxlength="15"></label>
@@ -549,7 +558,6 @@ body:has(.capa),body:has(dialog[open]){overflow:hidden}
   <div id="f-lista" hidden><label class="f">Escribe un paso en cada línea<textarea id="f-pasos" rows="5" maxlength="3000"></textarea></label><button type="button" id="f-sug">Darme un ejemplo</button></div>
   <fieldset id="f-dias" hidden><legend>¿Cuántos días en total?</legend><div class="chips" id="f-obj"></div></fieldset>
   <label class="f">Nota o primer paso (opcional)<textarea id="f-note" rows="2" maxlength="600"></textarea></label>
-  <p id="f-bor" hidden>Recuperamos lo que habías escrito. <button type="button">Empezar de cero</button></p>
   <button class="save" id="f-save">Guardar meta</button>
   <button type="button" id="f-del">Eliminar meta</button>
 </form></dialog>
@@ -557,8 +565,8 @@ body:has(.capa),body:has(dialog[open]){overflow:hidden}
 <script src="config.js"></script>
 <script src="nube.js?v=6"></script>
 <script src="fiesta.js?v=4"></script>
-<script src="extras.js?v=9"></script>
-<script src="juegos.js?v=4"></script>
-<script src="app.js?v=11"></script>
+<script src="extras.js?v=10"></script>
+<script src="juegos.js?v=5"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

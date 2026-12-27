@@ -177,7 +177,7 @@ const tarjeta=()=>{
   const x=ahora(),mio=!acabo(x)&&x.turno===A.yo&&!!A.yo;
   return {k:"cajas",mio,titulo:nombre,texto:acabo(x)?(ganador(x)?titulo(x):"Quedaron empatados")+" Toca para la revancha.":!x.turno?"Un juego por turnos para los tres":mio?"Te toca":`Le toca a ${corto(x.turno)}`};
 };
-return {B,abre,tarjeta,avisa:()=>B.pendiente(abre,x=>lee("metas-juego-fin")!==claveFin(x)&&titulo(x)+` ${nombre}`)};
+return {B,abre,tarjeta,avisa:()=>B.pendiente(abre,x=>lee("metas-juego-fin")!==claveFin(x)&&titulo(x).replace("!",` en ${nombre}!`))};
 }
 
 // Bingo de 75 balotas. Todo sale de la semilla: los tres celulares ven los mismos cartones y el mismo orden.

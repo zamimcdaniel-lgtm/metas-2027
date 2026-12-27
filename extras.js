@@ -302,6 +302,30 @@ function instalar(){
     d.style.padding=0;d.querySelector(".save").onclick=cierra;return d});
 }
 
+// Recordatorio semanal en el calendario del celular
+const DIAS=[["lu","Lun","Lunes","MO",1],["ma","Mar","Martes","TU",2],["mi","Mié","Miércoles","WE",3],["ju","Jue","Jueves","TH",4],["vi","Vie","Viernes","FR",5],["sa","Sáb","Sábado","SA",6],["do","Dom","Domingo","SU",0]],HORAS=[["08","Mañana","8:00 a. m."],["16","Tarde","4:00 p. m."],["20","Noche","8:00 p. m."]];
+function enGoogle(k,h){
+  const f=new Date(),d=DIAS.find(x=>x[0]===k),dos=n=>String(n).padStart(2,"0");
+  f.setHours(+h,0,0,0);do{if(f.getDay()===d[4]&&f>Date.now())break;f.setDate(f.getDate()+1)}while(true);
+  const t=f.getFullYear()+dos(f.getMonth()+1)+dos(f.getDate())+"T"+h;
+  return "https://calendar.google.com/calendar/render?"+new URLSearchParams({action:"TEMPLATE",text:"Metas 2027: cómo vamos esta semana",details:"Abre Metas 2027 y anota lo que avanzaste.",dates:t+"0000/"+t+"1500",recur:"RRULE:FREQ=WEEKLY;BYDAY="+d[3]+";UNTIL=20271231T235959Z"});
+}
+function recordar(){
+  hoja("Un aviso cada semana",cierra=>{
+    const op=(n,v,t,l,s)=>`<label class="chip"><input type="radio" name="${n}" value="${v}" aria-label="${l}"${s?" checked":""}><span>${t}</span></label>`;
+    const d=crea(`<p class="nota">Tu calendario te avisa el día que elijas para que anotes cómo vas. Cada uno lo pone en su celular.</p><form class="avisa"><fieldset><legend>Qué día</legend><div class="siete">${DIAS.map(x=>op("d",x[0],x[1],x[2],x[0]==="do")).join("")}</div></fieldset><fieldset><legend>A qué hora</legend><div class="horas">${HORAS.map(x=>op("h",x[0],`${x[1]}<small>${x[2]}</small>`,x[1]+", "+x[2],x[0]==="16")).join("")}</div></fieldset><a class="save" target="_blank" rel="noopener"></a><a class="otro" target="_blank" rel="noopener"></a></form>`,"hj");
+    d.style.padding=0;if(A.yo)d.dataset.who=A.yo;
+    const f=d.querySelector("form"),[uno,otro]=d.querySelectorAll("a");
+    const pon=()=>{
+      const k=f.d.value,h=f.h.value,g=[enGoogle(k,h),"Google Calendar"],i=[`recordatorio/${k}-${h}.ics`,esIOS?"calendario del iPhone":"otro calendario"],[a,b]=esIOS?[i,g]:[g,i];
+      uno.href=a[0];uno.textContent=`Ponerlo en ${a===g?"":"el "}${a[1]}`;otro.href=b[0];otro.textContent=`Usar ${b[1]}`;
+    };
+    f.onchange=e=>{sonar.elegir([...f[e.target.name]].indexOf(e.target));pon()};
+    f.onsubmit=e=>e.preventDefault();
+    for(const a of[uno,otro])a.onclick=()=>setTimeout(()=>{guarda("metas-aviso",f.d.value+f.h.value);sonar.avance();cierra();A.aviso("Confirma el evento en tu calendario y queda listo",null,6000);pinta="";A.render()},50);
+    pon();return d});
+}
+
 // Papelera y copia de seguridad
 function papelera(){
   hoja("Papelera",cierra=>{
@@ -416,11 +440,12 @@ function hub(){
     caja("logros","baja",icon("M12 14.500a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11zM8.500 13.500L7 21l5-2.500 5 2.500-1.500-7.500"),"Logros",yoM?`${cuantos(yoM.filter(m=>m.ok).length,"medalla","medallas")}${sig?`. Sigue: ${sig.t}`:""}`:"Medallas y la semana de los tres")+
     caja("album","",f.length?`<span class="pila">${f.slice(0,3).map(g=>`<img alt="" src="${esc(g.mini)}">`).join("")}</span>`:icon(libro),"Álbum",f.length?cuantos(f.length,"foto","fotos"):"Una foto por cada logro")+
     caja("capsula","",icon(sobre),"Cápsula",cap)+
+    caja("recordar","baja",icon("M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"),"Aviso semanal",(x=>x?`Elegiste ${DIAS.find(k=>k[0]===x.slice(0,2))?.[2].toLowerCase()||"un día"}, ${HORAS.find(k=>k[0]===x.slice(2))?.[2]||""}`:"Tu calendario te recuerda anotar cómo vas")(lee("metas-aviso")||""))+
     (puesta()?"":caja("instalar","baja",icon(baja),"Ponerla en la pantalla de inicio","Se abre como cualquier app"))+
     `</div><p class="yo">${A.yo?`Este celular es de ${corto(A.yo)}`:"¿De quién es este celular?"}<button data-h="quien">${A.yo?"Cambiar":"Elegir"}</button></p>`+(A.vivo?`<p class="yo"><button data-h="papelera">Papelera</button><button data-h="respaldo">Copia de seguridad</button></p>`:"");
   if(h!==pinta){pinta=h;el.innerHTML=h}
 }
-const hace={cajas:()=>A.juegos.abre("cajas"),bingo:()=>A.juegos.abre("bingo"),dijo:()=>A.juegos.abre("dijo"),historia,album,logros,capsula,instalar,papelera,respaldo,quien:()=>quien().then(()=>A.novedades())};
+const hace={cajas:()=>A.juegos.abre("cajas"),bingo:()=>A.juegos.abre("bingo"),dijo:()=>A.juegos.abre("dijo"),historia,album,logros,capsula,instalar,recordar,papelera,respaldo,quien:()=>quien().then(()=>A.novedades())};
 $("hub").onclick=e=>{const b=e.target.closest("[data-h]");if(b){if(b.dataset.h!=="historia")sonar.toque();hace[b.dataset.h]()}};
 
 return {quien,foto,verFoto,aporte,hoja,hub,medallasNuevas,disco,logros,entrada,abre,capa,cab,esc};

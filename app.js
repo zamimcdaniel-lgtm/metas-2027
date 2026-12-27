@@ -431,6 +431,8 @@ $("f-bor").lastChild.onclick=()=>{guardaBorrador(formWho,null);llena({});origina
 $("add").onclick=()=>openForm(null);
 $("f-cancel").onclick=cierraForm;
 $("dlg").onclick=e=>{if(e.target===$("dlg")&&estado()===original)cierraForm()};
+// Lo escrito se guarda en el celular a cada letra: si la app se cierra de golpe, no se pierde.
+$("form").addEventListener("input",()=>{if(editId||!$("dlg").open)return;const d=campos();guardaBorrador(formWho,d.title.trim()||d.note.trim()?d:null)});
 $("form").onchange=e=>{if(e.target.type==="radio"){sonar.elegir([...f[e.target.name]].indexOf(e.target));pista()}};
 $("form").onsubmit=async e=>{
   e.preventDefault();
