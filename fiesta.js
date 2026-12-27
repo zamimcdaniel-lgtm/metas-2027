@@ -56,7 +56,7 @@ function acorde(fs,t,d,v=.05){
   for(const f of fs)for(const c of [-7,7]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=c;o.connect(lp);o.start(a);o.stop(a+d+.05)}
 }
 const bombo=(t=0,v=.8)=>{nota(170,t,.5,v,'sine',42);ruido(t,.05,v*.2,1800,400)};
-const vibra=p=>{try{navigator.vibrate?.(p)}catch{}};
+const vibra=p=>{if(on)try{navigator.vibrate?.(p)}catch{}};
 const penta=[262,294,330,392,440,523,587,659,784,880,1047];
 const sonar={
   toque(){marimba(523*r,0,.14)},

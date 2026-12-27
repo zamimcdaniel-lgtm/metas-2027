@@ -162,6 +162,7 @@ async function novedades(){
       Fiesta.emojis([a.emo]);return p}]);
   }
   for(const g of goals)if(hecha(g)&&g.doneAt&&g.doneBy!==yo&&g.who!==yo)lista.push(["c"+g.id+g.doneAt,()=>celebra({tipo:"otro",titulo:g.title,who:g.who,grande:g.who==="todos"?"¡Lo logramos!":`¡${corto(g.who)} lo logró!`,extra:reaccion(g,Fiesta.cierra),botones:[["Ahora no"]]})]);
+  lista.unshift(...X.retosListos());
   const nuevas=lista.filter(([k])=>!v.has(k));
   const med=X.medallasNuevas();
   if(med.length)nuevas.push(["m"+med[0].id,()=>{const d=document.createElement("div");d.className="premio";d.innerHTML=med.slice(0,3).map(X.disco).join("");

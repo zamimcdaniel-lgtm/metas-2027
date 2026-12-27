@@ -370,12 +370,15 @@ const MED=[
   ["animo","Buena energía","Celebra 5 logros de los demás",5,s=>s.aplausos,"M12 20s-7.500-4.500-7.500-10A4.200 4.200 0 0 1 12 7.500 4.200 4.200 0 0 1 19.500 10c0 5.500-7.500 10-7.500 10z"],
   ["juego","Primera victoria","Gana una partida",1,s=>s.ganadas,"M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.500 3 5M17 6h3c0 3-1 4.500-3 5M12 14v4M8.500 20h7"],
   ["diez","Racha ganadora","Gana 10 partidas",10,s=>s.ganadas,"M4 8l4.500 4L12 5l3.500 7L20 8l-1.500 10h-13z"],
-  ["carta","Carta al futuro","Guarda tu carta para diciembre",1,s=>s.carta,sobre]
+  ["carta","Carta al futuro","Guarda tu carta para diciembre",1,s=>s.carta,sobre],
+  ["reto","Reto aceptado","Cumple un reto de la semana",1,s=>s.retos,"M5 21V4M5 5h13l-3 4 3 4H5"],
+  ["unidos","Los tres a una","Completen un reto los tres",1,s=>s.juntos,"M12 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM6 14a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM18 14a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM10.500 9.500l-3 5M13.500 9.500l3 5M8.500 16.500h7"],
+  ["mesreto","Mes redondo","Completen cuatro retos los tres",4,s=>s.juntos,"M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM8 12.500l2.800 2.800L16 9.500"]
 ];
 function medallas(w){
   const own=mine(w),s={own,ok:own.filter(hecha),dias:own.reduce((n,g)=>n+(g.dias||[]).length,0),mejor:Math.max(0,...own.map(g=>seguidos(g.dias))),
     pasos:own.reduce((n,g)=>n+(g.lista?(g.pasos||[]).filter(p=>p.h).length:0),0),aportes:A.goals.filter(g=>g.who==="todos"&&Number(g.partes?.[w])>0).length,
-    aplausos:A.otros.filter(o=>o.tipo==="aplauso"&&o.de===w).length,ganadas:A.otros.filter(o=>o.tipo==="juego").reduce((n,o)=>n+(Number(o.ganadas?.[w])||0),0),carta:carta(w)?1:0};
+    aplausos:A.otros.filter(o=>o.tipo==="aplauso"&&o.de===w).length,ganadas:A.otros.filter(o=>o.tipo==="juego").reduce((n,o)=>n+(Number(o.ganadas?.[w])||0),0),carta:carta(w)?1:0,retos:Object.values(semanas()).filter(h=>h[w]).length,juntos:Object.values(semanas()).filter(juntos).length};
   return MED.map(([id,t,como,meta,f,ic])=>{const va=Math.min(meta,f(s));return {id,t,como,meta,va,ic,ok:va>=meta}});
 }
 const falta1=l=>l.filter(m=>!m.ok).sort((a,b)=>b.va/b.meta-a.va/a.meta||a.meta-b.meta)[0];
@@ -424,18 +427,149 @@ function logros(){
       if(y.ok){sonar.sello();Fiesta.chispa(n.querySelector(".disco"),20)}else sonar.toque()}};
 }
 
+// Reto de la semana: uno pequeño de la vida real para los tres. Cada quien marca solo su parte.
+const RETOS=["Manda un audio contando qué quieres vivir este año.",
+"Regálale a alguien de los tres un cumplido que nunca le hayas dicho.",
+"Camina veinte minutos sin mirar el celular.",
+"Busca una foto vieja de ustedes y mándala con su historia.",
+"Ordena un cajón y saca algo que ya no uses.",
+"Guarda algo de dinero para un plan de los tres, aunque sea poco.",
+"Cocina algo que nunca hayas preparado y manda la foto.",
+"Pasa una noche sin pantallas la última hora antes de dormir.",
+"Llama a alguien de la familia con quien no hablas hace rato.",
+"Recomienda una canción y cuenta por qué te gusta.",
+"Lee diez páginas de un libro y cuenta algo que aprendiste.",
+"Escribe tres cosas buenas que pasaron esta semana.",
+"Haz un favor sin que te lo pidan.",
+"Mira un atardecer o un amanecer y manda la foto.",
+"Aprende a decir “los quiero mucho” en un idioma nuevo.",
+"Termina algo pequeño que llevas días aplazando.",
+"Cuenta un chiste malo en un audio.",
+"Cambia un antojo por una fruta y manda la foto.",
+"Dibuja a los otros dos en un minuto y manda el dibujo.",
+"Pregúntale a alguien de los tres cómo está de verdad y escucha.",
+"Baila una canción completa.",
+"Propón un plan barato para hacer juntos.",
+"Da las gracias a alguien que casi nunca las recibe.",
+"Revisa tus metas y avanza en la que más has dejado quieta.",
+"Cuenta cuál ha sido tu mejor momento del año hasta hoy.",
+"Celebra la mitad del año: di en voz alta algo que ya lograste.",
+"Estira el cuerpo diez minutos tres días de esta semana.",
+"Enséñales a los otros dos algo que tú sabes hacer.",
+"Cuida una planta, un animal o un rincón de la casa.",
+"Pide perdón o aclara algo que quedó pendiente.",
+"Haz una lista de cinco lugares que quieres conocer con ellos.",
+"Pasa un día sin quejarte. Si se te escapa, empieza otra vez.",
+"Escribe una nota a mano para alguien de los tres.",
+"Prueba una comida que siempre has dicho que no te gusta.",
+"Manda una foto de algo bonito que te encontraste en el camino.",
+"Aprende el plato favorito de alguien de los tres.",
+"Compra solo lo necesario durante tres días.",
+"Vean la misma película esta semana y cuenten qué les pareció.",
+"Cuéntales un recuerdo de tu infancia que no conozcan.",
+"Dedica media hora a algo que te guste solo a ti.",
+"Regala o dona algo que esté en buen estado.",
+"Inventa un saludo para los tres.",
+"Acuéstate más temprano dos noches de esta semana.",
+"Di qué admiras de cada uno de los otros dos.",
+"Aprende algo nuevo en quince minutos y explícalo en un audio.",
+"Planea con ellos cómo quieren pasar diciembre.",
+"Haz reír a alguien que tenga un día pesado.",
+"Tómense una foto los tres, juntos o en videollamada.",
+"Agradece algo que normalmente das por hecho.",
+"Avanza hoy en una meta que quieras cerrar antes de fin de año.",
+"Cuenta qué fue lo más valiente que hiciste este año.",
+"Escribe la lección más bonita que te dejó el año.",
+"Abran sus cartas del 31 y léanlas juntos."];
+const RID="reto-1",DIAL=["lunes","martes","miércoles","jueves","viernes","sábado","domingo"];
+const trofeo="M5 21V4M5 5h13l-3 4 3 4H5";
+const lun=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const semanaDe=(n=0)=>{const d=lunes();d.setDate(d.getDate()+7*n);return d};
+const retoDe=d=>{const n=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,11,28))/6048e5);return RETOS[n<0?51:n%53]};
+let previa=null,ventana=null,marcando=false;
+const semanas=()=>{
+  const s={...A.otros.find(o=>o.id===RID)?.sem};
+  if(previa){const h={...s[previa.k]};if(previa.v)h[previa.w]=previa.v;else delete h[previa.w];s[previa.k]=h}
+  return s;
+};
+const juntos=h=>!!h&&tres.every(([w])=>h[w]);
+function rachaReto(){
+  const s=semanas();let n=0,i=juntos(s[lun(semanaDe())])?0:-1;
+  while(juntos(s[lun(semanaDe(i))])){n++;i--}
+  return n;
+}
+// Lo que falta celebrar en este celular: esta semana y la anterior, por si alguien marcó el domingo en la noche.
+const retosListos=()=>[0,-1].map(n=>[semanaDe(n),n]).filter(([d])=>juntos(semanas()[lun(d)])).map(([d,n])=>["r"+lun(d),()=>fiestaReto(d,n)]);
+function fiestaReto(d,n=0){
+  const r=rachaReto();
+  return Fiesta.celebra({tipo:"cumplir",who:"todos",titulo:retoDe(d),grande:"¡Reto cumplido!",frase:r>1?`Van ${r} semanas seguidas los tres.`:n?"Cerraron la semana pasada los tres.":"Los tres cumplieron esta semana."});
+}
+function vistoReto(k){let v;try{v=JSON.parse(lee("metas-vistas")||"[]")}catch{v=[]}if(!v.includes(k))guarda("metas-vistas",JSON.stringify([...v,k].slice(-400)))}
+async function marcaReto(d,v){
+  const w=A.yo,k=lun(d);
+  if(marcando||!w)return;
+  marcando=true;previa={k,w,v};ventana?.pinta();
+  const f=z=>{const h={...z.sem?.[k]};if(v)h[w]=v;else delete h[w];return {sem:{...z.sem,[k]:h}}};
+  let bien=true;
+  try{await A.db.doc("goals/"+RID).update(f,{tipo:"reto",sem:{}});previa.ok=true}
+  catch{bien=false;previa=null;sonar.error();A.aviso("No se guardó tu marca. Revisa tu conexión.",null,4000)}
+  marcando=false;A.render();ventana?.pinta();
+  return bien;
+}
+async function reto(){
+  if(!A.yo)await quien();
+  if(!A.yo||ventana)return;
+  const c=capa("reto","Reto de la semana",A.yo,`<div class="in">${cab("Reto de la semana")}<div class="cuerpo"></div></div>`,()=>{ventana=null;setTimeout(()=>A.novedades(),500)});
+  const el=c.el.querySelector(".cuerpo");let antes="";
+  const pinta=()=>{
+    const d=semanaDe(),s=semanas(),h=s[lun(d)]||{},yo=A.yo,hoy=(new Date().getDay()+6)%7,todos=juntos(h),r=rachaReto(),faltan=tres.filter(([w])=>w!==yo&&!h[w]).map(p=>p[0]);
+    const quedan=6-hoy,plazo=todos?"Lo lograron los tres":!quedan?"Termina hoy":quedan===1?"Termina mañana":`Quedan ${quedan} días`;
+    const t=`<div class="lema"><span>${plazo}</span><p>${esc(retoDe(d))}</p></div>
+    <div class="partes">${tres.map(([w])=>{const x=h[w]&&new Date(h[w]);return `<div data-who="${w}" class="${x?"si":""}"><i>${x?icon("M5 12.500l4.500 4.500L19 7.500"):corto(w)[0]}</i><b>${corto(w)}</b><small>${x?`Cumplió el ${DIAL[(x.getDay()+6)%7]}`:w===yo?"Falta tu parte":"Todavía no"}</small></div>`}).join("")}</div>
+    ${h[yo]?faltan.length?`<button class="save" data-r="avisa">Contarle a ${faltan.map(corto).join(" y a ")}</button>`:"":'<button class="save" data-r="si">Ya hice mi parte</button>'}
+    ${h[yo]&&!todos?'<button class="otro" data-r="no">Quitar mi marca</button>':""}
+    <section><h3>${r>1?`${r} semanas seguidas los tres`:"Las últimas semanas"}</h3><div class="tramo" role="img" aria-label="${cuantos(Object.values(s).filter(juntos).length,"reto completo","retos completos")} entre los tres">${[-5,-4,-3,-2,-1,0].map(n=>{const e=semanaDe(n),g=s[lun(e)]||{};return `<div class="${juntos(g)?"si":""}${n?"":" es"}">${tres.map(([w])=>`<i data-who="${w}" class="${g[w]?"si":""}"></i>`).join("")}<small>${e.getDate()} ${A.months[e.getMonth()].slice(0,3).toLowerCase()}</small></div>`}).join("")}</div>
+    <p class="nota">${todos?"El lunes hay un reto nuevo.":"Una semana cuenta cuando cumplen los tres."}</p></section>`;
+    if(t!==antes){antes=t;el.innerHTML=t}
+    const b=el.querySelector('[data-r="si"],[data-r="no"]');if(b)b.disabled=marcando;
+  };
+  ventana={pinta};pinta();
+  el.onclick=async e=>{
+    const b=e.target.closest("[data-r]");if(!b||marcando)return;
+    const d=semanaDe(),k=lun(d);
+    if(b.dataset.r==="avisa"){
+      sonar.toque();
+      const f=tres.filter(([w])=>w!==A.yo&&!semanas()[k]?.[w]).map(p=>corto(p[0]));
+      A.juegos.avisale(null,`${f.join(" y ")}, ya hice mi parte del reto de la semana: ${retoDe(d)} Abre la app de las metas y marca la tuya.`);
+    }else if(b.dataset.r==="no"){sonar.toque();await marcaReto(d,0)}
+    else{
+      const p=marcaReto(d,Date.now());sonar.sello();
+      const m=el.querySelector(`.partes [data-who="${A.yo}"] i`);if(m)Fiesta.chispa(m,26);
+      if(await p&&juntos(semanas()[k])){vistoReto("r"+k);fiestaReto(d)}
+    }
+  };
+}
+function retoCaja(){
+  const d=semanaDe(),h=semanas()[lun(d)]||{},mio=A.yo&&!h[A.yo];
+  return `<button data-h="reto" class="baja conaros${mio?` turno" data-who="${A.yo}`:""}">${icon(trofeo)}<span><b>Reto de la semana</b><span>${juntos(h)?"Los tres cumplieron. El lunes hay otro":esc(retoDe(d))}</span></span><em class="aros" role="img" aria-label="${tres.filter(([w])=>h[w]).map(p=>corto(p[0])).join(", ")||"Nadie"} ya cumplió">${tres.map(([w])=>`<i data-who="${w}" class="${h[w]?"si":""}">${corto(w)[0]}</i>`).join("")}</em></button>`;
+}
+
 // Sección “Nuestro año”
 let pinta="";
 function hub(){
   const el=$("hub");
   if(!A.loaded){el.hidden=true;return}
   el.hidden=false;
+  // Lo guardado ya trae la marca de este celular: deja de hacer falta la copia provisional.
+  if(previa?.ok&&!A.otros.find(o=>o.id===RID)?.sem?.[previa.k]?.[previa.w]===!previa.v)previa=null;
+  ventana?.pinta();
   const f=conFoto(),ok=A.goals.filter(hecha).length,mi=A.yo&&carta(A.yo),d=faltan();
   const yoM=A.yo&&medallas(A.yo),sig=yoM&&falta1(yoM);
   const cap=d<=0?(mi?"Ya puedes abrir tu carta":"Hoy se abren las cartas"):mi?(d===1?"Tu carta se abre mañana":`Tu carta se abre en ${num(d)} días`):"Escríbele a tu yo de diciembre";
   const caja=(k,cl,ic,t,s)=>`<button data-h="${k}" class="${cl}">${ic}<span><b>${t}</b><span>${s}</span></span></button>`;
   const h=`<h2>Nuestro año</h2><div class="hub">`+
     caja("historia","ancho",icon(play),nombreAno(),A.goals.length?`${num(ok)} de ${cuantos(A.goals.length,"meta cumplida","metas cumplidas")} entre los tres`:"Se arma con las metas de los tres")+
+    retoCaja()+
     A.juegos.tarjetas().map(j=>`<button data-h="${j.k}" class="${j.k==="dijo"?"baja":""}${j.mio?` turno" data-who="${A.yo}`:""}">${icon(signo[j.k]||rejilla)}<span><b>${j.titulo}</b><span>${j.texto}</span></span></button>`).join("")+
     caja("logros","baja",icon("M12 14.500a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11zM8.500 13.500L7 21l5-2.500 5 2.500-1.500-7.500"),"Logros",yoM?`${cuantos(yoM.filter(m=>m.ok).length,"medalla","medallas")}${sig?`. Sigue: ${sig.t}`:""}`:"Medallas y la semana de los tres")+
     caja("album","",f.length?`<span class="pila">${f.slice(0,3).map(g=>`<img alt="" src="${esc(g.mini)}">`).join("")}</span>`:icon(libro),"Álbum",f.length?cuantos(f.length,"foto","fotos"):"Una foto por cada logro")+
@@ -445,8 +579,8 @@ function hub(){
     `</div><p class="yo">${A.yo?`Este celular es de ${corto(A.yo)}`:"¿De quién es este celular?"}<button data-h="quien">${A.yo?"Cambiar":"Elegir"}</button></p>`+(A.vivo?`<p class="yo"><button data-h="papelera">Papelera</button><button data-h="respaldo">Copia de seguridad</button></p>`:"");
   if(h!==pinta){pinta=h;el.innerHTML=h}
 }
-const hace={cajas:()=>A.juegos.abre("cajas"),bingo:()=>A.juegos.abre("bingo"),dijo:()=>A.juegos.abre("dijo"),historia,album,logros,capsula,instalar,recordar,papelera,respaldo,quien:()=>quien().then(()=>A.novedades())};
+const hace={reto,cajas:()=>A.juegos.abre("cajas"),bingo:()=>A.juegos.abre("bingo"),dijo:()=>A.juegos.abre("dijo"),historia,album,logros,capsula,instalar,recordar,papelera,respaldo,quien:()=>quien().then(()=>A.novedades())};
 $("hub").onclick=e=>{const b=e.target.closest("[data-h]");if(b){if(b.dataset.h!=="historia")sonar.toque();hace[b.dataset.h]()}};
 
-return {quien,estreno,foto,verFoto,aporte,hoja,hub,medallasNuevas,disco,logros,entrada,abre,capa,cab,esc};
+return {quien,estreno,foto,verFoto,aporte,hoja,hub,medallasNuevas,retosListos,disco,logros,entrada,abre,capa,cab,esc};
 };

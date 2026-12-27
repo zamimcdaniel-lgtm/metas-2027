@@ -541,5 +541,5 @@ function llega(){
   if(!A.yo||document.querySelector("dialog[open],.capa,#intro")||Fiesta.abierta)return;
   juegos.some(j=>j.avisa());
 }
-return {llega,abre:k=>juegos[["cajas","bingo","dijo"].indexOf(k)].abre(),tarjetas:()=>juegos.map(j=>j.tarjeta()),ganadas:()=>juegos.map(j=>({titulo:j.tarjeta().titulo,g:j.B.ahora().ganadas||{}}))};
+return {llega,avisale:(w,t)=>juegos[0].B.avisale(w,t),abre:k=>juegos[["cajas","bingo","dijo"].indexOf(k)].abre(),tarjetas:()=>juegos.map(j=>j.tarjeta()),ganadas:()=>juegos.map(j=>({titulo:j.tarjeta().titulo,g:j.B.ahora().ganadas||{}}))};
 };
