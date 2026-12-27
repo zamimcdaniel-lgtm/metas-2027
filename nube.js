@@ -37,10 +37,12 @@ window.Nube={
       doc:p=>({
         set:d=>fs.runTransaction(async t=>{t.set(ref(p),fila(d))}),
         delete:()=>fs.runTransaction(async t=>{t.set(ref(p),fila(null))}),
-        update:d=>fs.runTransaction(async t=>{
+        // Si se pasa una base, sirve para estrenar un registro que todavía no existe.
+        update:(d,base)=>fs.runTransaction(async t=>{
           const s=await t.get(ref(p));
-          if(!s.exists||s.data().borrado)throw new Error('ya no existe');
-          const x=JSON.parse(s.data().data);
+          const hay=s.exists&&!s.data().borrado;
+          if(!hay&&!base)throw new Error('ya no existe');
+          const x=hay?JSON.parse(s.data().data):base;
           // Con una función, el cambio se calcula sobre lo último guardado (dos celulares a la vez no se pisan).
           t.set(ref(p),fila({...x,...(typeof d==='function'?d(x):d)}));
         })

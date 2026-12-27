@@ -322,6 +322,44 @@ body:has(.capa),body:has(dialog[open]){overflow:hidden}
 .estreno ul{width:min(420px,86vw);max-height:38dvh;overflow:auto}
 .estreno li{display:block;background:#fff1;color:#fff;padding:14px 18px;border-radius:18px;font-weight:700;overflow-wrap:anywhere;animation:entra .7s var(--out) backwards;animation-delay:calc(.8s + var(--n)*200ms)}
 .estreno .save{padding-inline:34px;position:relative;z-index:1}
+.hub .turno{background:var(--c);color:var(--on)}
+.hub .turno svg,.hub .turno span span{color:inherit}
+.juego{--c:light-dark(#2a1650,#22123f);--ink:#fff}
+.juego .in{gap:14px;justify-items:center}
+.juego .in>*{width:100%}
+.marca{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:420px}
+.marca div{border-radius:20px;padding:10px 14px;background:#ffffff14;color:#fff;display:grid;transition:background .35s,color .35s,transform .45s var(--out)}
+.marca b{font:600 28px/1.15 Unbounded,sans-serif}
+.marca .va-el{background:var(--c);color:var(--on);transform:translateY(-3px)}
+.va{margin:0;font:600 19px/1.3 Unbounded,sans-serif;text-align:center;text-wrap:balance}
+.va.no{animation:niega .35s}
+@keyframes niega{25%{transform:translateX(-9px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+.juego .mesa{width:min(100%,420px,calc((100dvh - 290px)*.8));min-width:min(100%,250px);padding:22px;border-radius:28px;background:#ffffff12;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.tab{position:relative;aspect-ratio:4/5}
+.tab.quieto .lin:not(.si) i{opacity:.45}
+.lin{position:absolute;padding:0;min-height:0;background:none;border-radius:12px;pointer-events:none}
+.lin.h{width:25%;height:36px;margin-top:-18px}
+.lin.v{height:20%;width:36px;margin-left:-18px}
+.lin i{position:absolute;border-radius:6px;background:#ffffff38;transition:opacity .3s}
+.lin.h i{inset:calc(50% - 1.5px) 12px}.lin.v i{inset:12px calc(50% - 1.5px)}
+.lin.mira i,.lin.si i{background:#fff}
+.lin.si i{background:var(--c)}
+.lin.h.mira i,.lin.h.si i{inset:calc(50% - 5px) 5px}.lin.v.mira i,.lin.v.si i{inset:5px calc(50% - 5px)}
+.lin.h.nace i{animation:trazah .35s var(--out)}.lin.v.nace i{animation:trazav .35s var(--out)}
+@keyframes trazah{from{transform:scaleX(0)}}
+@keyframes trazav{from{transform:scaleY(0)}}
+.lin.ult i{box-shadow:0 0 0 2.5px #fff}
+.pt{position:absolute;width:13px;height:13px;margin:-6.5px;border-radius:50%;background:#fff;pointer-events:none}
+.cj{position:absolute;width:25%;height:20%;display:grid;place-items:center;font:600 24px Unbounded,sans-serif}
+.cj[data-who]{color:var(--on)}
+.cj[data-who]::before{content:"";position:absolute;inset:9px;border-radius:14px;background:var(--c);z-index:-1}
+.tab{isolation:isolate}
+.cj.nace{animation:cae .5s var(--out)}
+@keyframes cae{from{transform:scale(.2) rotate(-14deg);opacity:0}}
+.juego [data-who=abelis]{--c:#5b7dff;--on:#0a1233}
+.pie{max-width:420px;display:grid;gap:10px;text-align:center}
+.pie p{margin:0}
+.juego .save{background:#fff;color:#2a1650}
 @media(prefers-reduced-motion:reduce){*,*::before,*::backdrop{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -385,9 +423,10 @@ body:has(.capa),body:has(dialog[open]){overflow:hidden}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
-<script src="nube.js?v=3"></script>
+<script src="nube.js?v=4"></script>
 <script src="fiesta.js?v=3"></script>
-<script src="extras.js?v=3"></script>
-<script src="app.js?v=4"></script>
+<script src="extras.js?v=4"></script>
+<script src="juegos.js?v=1"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
