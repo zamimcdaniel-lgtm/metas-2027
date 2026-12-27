@@ -609,6 +609,31 @@ async function alDia(){
     sessionStorage.setItem("metas-version",nueva);location.reload();
   }catch{}
 }
+// El botón "atrás" del celular cierra lo que esté encima; solo sale de la app cuando no hay nada abierto.
+{
+  const arriba=()=>{
+    if(!$("fiesta").hidden)return Fiesta.cierra;
+    const d=$("dlg").open?$("dlg"):$("hoja").open?$("hoja"):null;
+    if(d)return()=>d.close();
+    const c=[...document.querySelectorAll(".capa:not(.sale)")].pop()||(A.yo?document.querySelector('#intro[role="dialog"]:not(.sale)'):null);
+    return c&&(()=>c.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"})));
+  };
+  let puesto=!!history.state?.capa,volviendo=false;
+  const cuida=()=>{
+    const hay=!!arriba();
+    if(volviendo||hay===puesto)return;
+    puesto=hay;
+    if(hay)history.pushState({capa:1},"");else{volviendo=true;history.back()}
+  };
+  addEventListener("popstate",()=>{
+    puesto=false;
+    if(volviendo)volviendo=false;else arriba()?.();
+    cuida();
+  });
+  const o=new MutationObserver(cuida);
+  o.observe(document.body,{childList:true});
+  for(const id of["fiesta","dlg","hoja"])o.observe($(id),{attributes:true,attributeFilter:["hidden","open"]});
+}
 start();alDia();
 // Deja una copia de la app en el celular para abrirla sin internet.
 if(location.protocol==="https:"&&navigator.serviceWorker)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
