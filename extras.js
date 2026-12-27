@@ -448,5 +448,5 @@ function hub(){
 const hace={cajas:()=>A.juegos.abre("cajas"),bingo:()=>A.juegos.abre("bingo"),dijo:()=>A.juegos.abre("dijo"),historia,album,logros,capsula,instalar,recordar,papelera,respaldo,quien:()=>quien().then(()=>A.novedades())};
 $("hub").onclick=e=>{const b=e.target.closest("[data-h]");if(b){if(b.dataset.h!=="historia")sonar.toque();hace[b.dataset.h]()}};
 
-return {quien,foto,verFoto,aporte,hoja,hub,medallasNuevas,disco,logros,entrada,abre,capa,cab,esc};
+return {quien,estreno,foto,verFoto,aporte,hoja,hub,medallasNuevas,disco,logros,entrada,abre,capa,cab,esc};
 };

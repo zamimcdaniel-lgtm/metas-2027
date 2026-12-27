@@ -237,7 +237,8 @@ function pinta(li,g){
   li.toggleAttribute("data-fuego",n>0);
   q(".tick").setAttribute("aria-label",ok&&!eq?`Desmarcar ${g.title}`:d?`Marcar hoy: ${g.title}`:eq?`Aportar a ${g.title}`:ps?`Tachar el paso que sigue: ${g.title}`:`Cumplir ${g.title}`);
   q(".open strong").textContent=g.title;
-  q(".meta").textContent=[g.cat,g.month?months[g.month-1]:""].filter(Boolean).join(", ");
+  const cu=mesDe(g);li.dataset.mes=cu;
+  q(".meta").textContent=[g.cat,cu==="ya"?"este mes":cu?"era para "+mes(g):g.month?months[g.month-1]:""].filter(Boolean).join(", ");
   q(".note").textContent=g.note||"";q(".note").hidden=!g.note;
   const r=q("input");
   if(ps&&!ok)q(".meta").textContent+=`. ${g.pasos.filter(x=>x.h).length} de ${g.pasos.length} pasos`;
@@ -305,6 +306,9 @@ function partesDe(){
 }
 const alla=g=>{const li=rows.get(g.id);if(!li)return;li.scrollIntoView({block:"center",behavior:Fiesta.quieto.matches?"auto":"smooth"});li.classList.remove("mira");void li.offsetWidth;li.classList.add("mira")};
 // Un solo siguiente paso, y se puede hacer ahí mismo.
+// El mes que le pusieron a la meta: llega ("ya") o se pasó ("tarde").
+const mesDe=g=>{const h=new Date(),m=h.getMonth()+1;return !g.month||hecha(g)||h.getFullYear()!==2027?"":g.month===m?"ya":g.month<m?"tarde":""};
+const mes=g=>months[g.month-1].toLowerCase();
 function consejo(all){
   if(who===yo&&vivo){
     const d=all.find(g=>g.diaria&&!hecha(g)&&!(g.dias||[]).includes(dia()));
@@ -317,8 +321,12 @@ function consejo(all){
   if(!all.length)return "";
   const d=all.find(g=>g.diaria&&!hecha(g)&&!(g.dias||[]).includes(dia()));
   if(d)return `Hoy falta: ${d.title}`;
+  const ya=all.find(g=>mesDe(g)==="ya");
+  if(ya)return [`Este mes toca: ${ya.title}`,"Ver",()=>alla(ya)];
   const cerca=all.filter(g=>!hecha(g)&&pct(g)>=50).sort((a,b)=>pct(b)-pct(a))[0];
   if(cerca)return [`A ${100-pct(cerca)}% de cumplir “${cerca.title}”`,"Ver",()=>alla(cerca)];
+  const tarde=(who===yo||who==="todos")&&all.find(g=>mesDe(g)==="tarde");
+  if(tarde)return [`“${tarde.title}” era para ${mes(tarde)}. Todavía se puede.`,"Cambiar mes",()=>openForm(tarde)];
   if(all.some(g=>g.diaria&&!hecha(g))&&who===yo)return "Lo de hoy ya está hecho.";
   if(all.every(g=>!pct(g)))return who==="todos"?"El primer aporte mueve el 2027 de los tres.":"Da el primer paso, por pequeño que sea.";
   return "";
@@ -493,10 +501,19 @@ const bocina=()=>{
 };
 $("snd").onclick=()=>{Fiesta.alternar();bocina();if(Fiesta.sonido)sonar.toque()};
 bocina();
+// El 31 cuenta los segundos; al cambiar el día la pantalla se pone al día sola.
+let relojT,diaVisto;
 function faltan(){
-  const hoy=new Date(),dias=x=>Math.ceil((x-hoy)/864e5),a=dias(new Date(2027,0,1)),b=dias(new Date(2028,0,1));
-  $("days").textContent=a>0?(a===1?"Mañana empieza 2027":`Faltan ${a} días para 2027`):b>0?(b===1?"Último día de 2027":`Quedan ${b} días de 2027`):"El 2027 ya terminó";
+  clearTimeout(relojT);
+  const hoy=new Date(),va=new Date(2027,0,1)-hoy,dias=x=>Math.ceil((x-hoy)/864e5),a=dias(new Date(2027,0,1)),b=dias(new Date(2028,0,1));
+  const s=Math.ceil(va/1e3),reloj=[s/3600|0,(s/60|0)%60,s%60].map(x=>String(x).padStart(2,"0")).join(":");
+  $("days").textContent=a>0?(a===1?`2027 empieza en ${reloj}`:`Faltan ${a} días para 2027`):b>0?(b===1?"Último día de 2027":`Quedan ${b} días de 2027`):"El 2027 ya terminó";
+  relojT=setTimeout(faltan,a===1?hoy.getMilliseconds()?1e3-hoy.getMilliseconds()+5:1e3:new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()+1)-hoy+50);
+  const antes=diaVisto;diaVisto=dia();
+  if(antes&&antes!==diaVisto&&loaded){render();saluda()}
 }
+// Si están adentro cuando empieza el año, la celebración llega sola.
+function saluda(){if(libre()&&!document.hidden)X.estreno();else setTimeout(saluda,1500)}
 faltan();
 // Al bajar, el botón se encoge para no tapar las metas.
 {let y=0;addEventListener("scroll",()=>{const v=scrollY;if(Math.abs(v-y)<12)return;document.body.classList.toggle("corre",v>y&&v>120);y=v},{passive:true})}
