@@ -147,9 +147,11 @@ function reaccion(g,listo){
   d.onclick=e=>{const b=e.target.closest("button");if(b){listo();aplaudir(g,b.textContent,d.firstChild.value)}};
   return d;
 }
-let viendo=false;
+let viendo=false,luego;
 const libre=()=>!viendo&&!Fiesta.abierta&&!document.querySelector("dialog[open],.capa,#intro");
 async function novedades(){
+  clearTimeout(luego);
+  if(vivo&&yo&&!viendo&&!libre())luego=setTimeout(novedades,1500);
   if(!vivo||!yo||!libre())return;
   let v;try{v=new Set(JSON.parse(lee("metas-vistas")||"[]"))}catch{v=new Set()}
   const lista=[];
@@ -161,6 +163,9 @@ async function novedades(){
   }
   for(const g of goals)if(hecha(g)&&g.doneAt&&g.doneBy!==yo&&g.who!==yo)lista.push(["c"+g.id+g.doneAt,()=>celebra({tipo:"otro",titulo:g.title,who:g.who,grande:g.who==="todos"?"¡Lo logramos!":`¡${corto(g.who)} lo logró!`,extra:reaccion(g,Fiesta.cierra),botones:[["Ahora no"]]})]);
   const nuevas=lista.filter(([k])=>!v.has(k));
+  const med=X.medallasNuevas();
+  if(med.length)nuevas.push(["m"+med[0].id,()=>{const d=document.createElement("div");d.className="premio";d.innerHTML=med.slice(0,3).map(X.disco).join("");
+    return celebra({tipo:"racha",titulo:med.map(m=>m.t).join(", "),who:yo,grande:med.length>1?`${med.length} medallas nuevas`:"Medalla nueva",frase:med.length>1?"Sigue así, vas por más.":med[0].como,extra:d,botones:[["Ver mis medallas",()=>setTimeout(X.logros,60)],["Seguir"]]})}]);
   if(!nuevas.length)return;
   viendo=true;
   nuevas.forEach(([k])=>v.add(k));guarda("metas-vistas",JSON.stringify([...v].slice(-400)));

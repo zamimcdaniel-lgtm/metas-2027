@@ -329,6 +329,71 @@ function respaldo(){
 }
 function baja_(b,nombre){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=nombre;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}
 
+// Medallas y semana: todo se calcula con lo que ya está guardado
+const seguidos=dias=>{let m=0,n=0,antes=0;for(const d of [...new Set(dias||[])].sort()){const t=Date.parse(d+"T12:00:00Z");n=t-antes===864e5?n+1:1;antes=t;m=Math.max(m,n)}return m};
+const MED=[
+  ["primera","Primera meta","Escribe tu primera meta del año",1,s=>s.own.length,"M6 21V4M6 5h11l-2.500 4 2.500 4H6"],
+  ["plan","Plan completo","Ten 5 metas propias",5,s=>s.own.length,"M9 6h11M9 12h11M9 18h11M4 6h.010M4 12h.010M4 18h.010"],
+  ["vida","Vida en balance","Ten metas en 4 temas distintos",4,s=>new Set(s.own.map(g=>g.cat)).size,"M12 4v16M7 20h10M5 8l7-2 7 2M5 8l-2.500 6h5zM19 8l-2.500 6h5z"],
+  ["logro","Primer logro","Cumple una meta",1,s=>s.ok.length,"M5 12.500l4.500 4.500L19 7.500"],
+  ["cinco","Cinco logros","Cumple 5 metas",5,s=>s.ok.length,"M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.800z"],
+  ["foto","Para recordar","Pon la foto de un logro",1,s=>s.ok.filter(g=>g.mini).length,"M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400"],
+  ["siete","Siete seguidos","Marca un hábito 7 días seguidos",7,s=>s.mejor,"M12 21a6 6 0 0 0 6-6c0-4-3-5.500-4-9-2 1.500-3 3.500-3 5.500C9.500 11 9 10 9 9c-2 1.700-3 3.700-3 6a6 6 0 0 0 6 6z"],
+  ["treinta","Un mes entero","Marca un hábito 30 días seguidos",30,s=>s.mejor,"M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4M9 15.500l2 2 4-4"],
+  ["cien","Cien días","Suma 100 días marcados en tus hábitos",100,s=>s.dias,"M4 18l5-6 4 3 7-9M15 6h5v5"],
+  ["pasos","Paso a paso","Completa 10 pasos de tus metas",10,s=>s.pasos,"M4 20h4v-4h4v-4h4V8h4"],
+  ["equipo","Hombro a hombro","Aporta a una meta de los tres",1,s=>s.aportes,"M8.500 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM15.500 11a3 3 0 1 0 0-6M3 19c0-3 2.500-5 5.500-5s5.500 2 5.500 5M16 14c3 0 5 2 5 5"],
+  ["animo","Buena energía","Celebra 5 logros de los demás",5,s=>s.aplausos,"M12 20s-7.500-4.500-7.500-10A4.200 4.200 0 0 1 12 7.500 4.200 4.200 0 0 1 19.500 10c0 5.500-7.500 10-7.500 10z"],
+  ["juego","Primera victoria","Gana una partida",1,s=>s.ganadas,"M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.500 3 5M17 6h3c0 3-1 4.500-3 5M12 14v4M8.500 20h7"],
+  ["diez","Racha ganadora","Gana 10 partidas",10,s=>s.ganadas,"M4 8l4.500 4L12 5l3.500 7L20 8l-1.500 10h-13z"],
+  ["carta","Carta al futuro","Guarda tu carta para diciembre",1,s=>s.carta,sobre]
+];
+function medallas(w){
+  const own=mine(w),s={own,ok:own.filter(hecha),dias:own.reduce((n,g)=>n+(g.dias||[]).length,0),mejor:Math.max(0,...own.map(g=>seguidos(g.dias))),
+    pasos:own.reduce((n,g)=>n+(g.lista?(g.pasos||[]).filter(p=>p.h).length:0),0),aportes:A.goals.filter(g=>g.who==="todos"&&Number(g.partes?.[w])>0).length,
+    aplausos:A.otros.filter(o=>o.tipo==="aplauso"&&o.de===w).length,ganadas:A.otros.filter(o=>o.tipo==="juego").reduce((n,o)=>n+(Number(o.ganadas?.[w])||0),0),carta:carta(w)?1:0};
+  return MED.map(([id,t,como,meta,f,ic])=>{const va=Math.min(meta,f(s));return {id,t,como,meta,va,ic,ok:va>=meta}});
+}
+const falta1=l=>l.filter(m=>!m.ok).sort((a,b)=>b.va/b.meta-a.va/a.meta||a.meta-b.meta)[0];
+// La primera vez en un celular solo se anotan; después cada medalla nueva se celebra una vez.
+function medallasNuevas(){
+  let todo;try{todo=JSON.parse(lee("metas-medallas")||"{}")}catch{todo={}}
+  const w=A.yo,l=medallas(w).filter(m=>m.ok),v=todo[w];
+  const nuevas=v?l.filter(m=>!v.includes(m.id)):[];
+  if(!v||nuevas.length)guarda("metas-medallas",JSON.stringify({...todo,[w]:[...new Set([...(v||[]),...l.map(m=>m.id)])]}));
+  return nuevas;
+}
+const disco=m=>`<span class="disco${m.ok?" si":""}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><circle class="v" cx="32" cy="32" r="29" pathLength="100" style="stroke-dasharray:${m.va/m.meta*100} 100"/></svg>${icon(m.ic)}</span>`;
+const lunes=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
+function semana(w){
+  const ini=lunes(),dias=[0,0,0,0,0,0,0],cae=t=>{if(!t)return;const d=new Date(t);d.setHours(0,0,0,0);const i=Math.round((d-ini)/864e5);if(i>=0&&i<7)dias[i]++};
+  let ok=0;
+  for(const g of A.goals){
+    if(g.who===w){(g.dias||[]).forEach(d=>cae(d+"T12:00:00"));cae(g.createdAt)}
+    if(hecha(g)&&g.doneAt>=+ini&&(g.doneBy||g.who)===w){cae(g.doneAt);ok++}
+  }
+  for(const o of A.otros)if(o.tipo==="aplauso"&&o.de===w)cae(o.at);
+  return {dias,ok,activos:dias.filter(Boolean).length};
+}
+function logros(){
+  const c=capa("logros","Logros",A.yo||"abelis",`<div class="in">${cab("Logros")}<div class="cuerpo"></div></div>`),el=c.el.querySelector(".cuerpo"),hoy=(new Date().getDay()+6)%7;
+  let w=A.yo||"abelis",m=null;
+  const pinta=()=>{
+    const l=medallas(w),si=l.filter(x=>x.ok).length,x=l.find(y=>y.id===m)||falta1(l)||l[0];c.el.dataset.who=w;
+    el.innerHTML=`<section class="resumen"><h3>Esta semana</h3>${tres.map(([p])=>{const s=semana(p);return `<div data-who="${p}"><b>${corto(p)}</b><span class="dias7" aria-hidden="true">${s.dias.map((d,i)=>`<i class="${d?"si":""}${i===hoy?" es":""}">${"LMMJVSD"[i]}</i>`).join("")}</span><small>${s.activos?`Avances en ${cuantos(s.activos,"día","días")}`:"Sin avances todavía"}${s.ok?` y ${cuantos(s.ok,"meta cumplida","metas cumplidas")}`:""}</small></div>`}).join("")}</section>
+    <section class="meda"><h3>Medallas</h3><div class="quienes" role="group" aria-label="Medallas de">${tres.map(([p])=>`<button data-w="${p}" data-who="${p}" aria-pressed="${p===w}">${corto(p)}</button>`).join("")}</div>
+    <div class="ficha">${disco(x)}<div><b>${x.t}</b><span>${x.como}</span><small>${x.ok?w===A.yo?"Ya es tuya":`Ya es de ${corto(w)}`:`Va en ${num(x.va)} de ${num(x.meta)}`}</small></div></div>
+    <p class="nota">${corto(w)} tiene ${si} de ${l.length} medallas</p>
+    <div class="vitrina">${l.map((y,i)=>`<button data-m="${y.id}" aria-pressed="${y===x}" style="--n:${i}">${disco(y)}<b>${y.t}</b><small>${y.ok?"Lograda":`${num(y.va)} de ${num(y.meta)}`}</small></button>`).join("")}</div></section>`;
+  };
+  pinta();
+  el.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.w){w=b.dataset.w;m=null;sonar.elegir(tres.findIndex(p=>p[0]===w));pinta();el.querySelector(`[data-w=${w}]`).focus({preventScroll:true})}
+    else if(b.dataset.m){m=b.dataset.m;const t=c.el.scrollTop;pinta();el.querySelector(".vitrina").classList.add("ya");c.el.scrollTop=t;
+      const y=medallas(w).find(z=>z.id===m),n=el.querySelector(`[data-m=${m}]`);n.focus({preventScroll:true});el.querySelector(".ficha").scrollIntoView({block:"nearest",behavior:quieta()?"auto":"smooth"});
+      if(y.ok){sonar.sello();Fiesta.chispa(n.querySelector(".disco"),20)}else sonar.toque()}};
+}
+
 // Sección “Nuestro año”
 let pinta="";
 function hub(){
@@ -336,19 +401,21 @@ function hub(){
   if(!A.loaded){el.hidden=true;return}
   el.hidden=false;
   const f=conFoto(),ok=A.goals.filter(hecha).length,mi=A.yo&&carta(A.yo),d=faltan();
+  const yoM=A.yo&&medallas(A.yo),sig=yoM&&falta1(yoM);
   const cap=d<=0?(mi?"Ya puedes abrir tu carta":"Hoy se abren las cartas"):mi?(d===1?"Tu carta se abre mañana":`Tu carta se abre en ${num(d)} días`):"Escríbele a tu yo de diciembre";
   const caja=(k,cl,ic,t,s)=>`<button data-h="${k}" class="${cl}">${ic}<span><b>${t}</b><span>${s}</span></span></button>`;
   const h=`<h2>Nuestro año</h2><div class="hub">`+
     caja("historia","ancho",icon(play),nombreAno(),A.goals.length?`${num(ok)} de ${cuantos(A.goals.length,"meta cumplida","metas cumplidas")} entre los tres`:"Se arma con las metas de los tres")+
     A.juegos.tarjetas().map(j=>`<button data-h="${j.k}" class="${j.k==="dijo"?"baja":""}${j.mio?` turno" data-who="${A.yo}`:""}">${icon(signo[j.k]||rejilla)}<span><b>${j.titulo}</b><span>${j.texto}</span></span></button>`).join("")+
+    caja("logros","baja",icon("M12 14.500a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11zM8.500 13.500L7 21l5-2.500 5 2.500-1.500-7.500"),"Logros",yoM?`${cuantos(yoM.filter(m=>m.ok).length,"medalla","medallas")}${sig?`. Sigue: ${sig.t}`:""}`:"Medallas y la semana de los tres")+
     caja("album","",f.length?`<span class="pila">${f.slice(0,3).map(g=>`<img alt="" src="${esc(g.mini)}">`).join("")}</span>`:icon(libro),"Álbum",f.length?cuantos(f.length,"foto","fotos"):"Una foto por cada logro")+
     caja("capsula","",icon(sobre),"Cápsula",cap)+
     (puesta()?"":caja("instalar","baja",icon(baja),"Ponerla en la pantalla de inicio","Se abre como cualquier app"))+
     `</div><p class="yo">${A.yo?`Este celular es de ${corto(A.yo)}`:"¿De quién es este celular?"}<button data-h="quien">${A.yo?"Cambiar":"Elegir"}</button></p>`+(A.vivo?`<p class="yo"><button data-h="papelera">Papelera</button><button data-h="respaldo">Copia de seguridad</button></p>`:"");
   if(h!==pinta){pinta=h;el.innerHTML=h}
 }
-const hace={cajas:()=>A.juegos.abre("cajas"),bingo:()=>A.juegos.abre("bingo"),dijo:()=>A.juegos.abre("dijo"),historia,album,capsula,instalar,papelera,respaldo,quien:()=>quien().then(()=>A.novedades())};
+const hace={cajas:()=>A.juegos.abre("cajas"),bingo:()=>A.juegos.abre("bingo"),dijo:()=>A.juegos.abre("dijo"),historia,album,logros,capsula,instalar,papelera,respaldo,quien:()=>quien().then(()=>A.novedades())};
 $("hub").onclick=e=>{const b=e.target.closest("[data-h]");if(b){if(b.dataset.h!=="historia")sonar.toque();hace[b.dataset.h]()}};
 
-return {quien,foto,verFoto,aporte,hoja,hub,entrada,abre,capa,cab,esc};
+return {quien,foto,verFoto,aporte,hoja,hub,medallasNuevas,disco,logros,entrada,abre,capa,cab,esc};
 };

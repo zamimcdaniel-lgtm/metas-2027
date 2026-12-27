@@ -346,6 +346,35 @@ body:has(.capa),body:has(dialog[open]){overflow:hidden}
 .estreno ul{width:min(420px,86vw);max-height:38dvh;overflow:auto}
 .estreno li{display:block;background:#fff1;color:#fff;padding:14px 18px;border-radius:18px;font-weight:700;overflow-wrap:anywhere;animation:entra .7s var(--out) backwards;animation-delay:calc(.8s + var(--n)*200ms)}
 .estreno .save{padding-inline:34px;position:relative;z-index:1}
+.disco{position:relative;display:grid;place-items:center;width:64px;height:64px;border-radius:50%;color:var(--soft);flex:none}
+.disco>svg:first-child{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke-width:4;stroke-linecap:round}
+.disco circle{stroke:var(--dim)}.disco .v{stroke:var(--c)}
+.disco .v[style*=":0 100"]{stroke:none}
+.disco .i{width:26px;height:26px}
+.disco.si{background:var(--c);color:var(--on);box-shadow:0 6px 18px color-mix(in srgb,var(--c) 35%,transparent)}
+.disco.si circle:first-child{stroke:color-mix(in srgb,var(--on) 25%,transparent)}.disco.si .v{stroke:var(--on);opacity:.55;r:26px}
+.logros h3{font-size:18px;margin:0}
+.logros .cuerpo,.logros section{display:grid;gap:14px}.logros .cuerpo{gap:32px}
+.resumen>div{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;background:var(--card);border-radius:20px;padding:14px 16px}
+.resumen small{grid-column:1/-1;font-size:15px;color:var(--soft)}
+.dias7{display:flex;gap:5px}
+.dias7 i{font:600 13px/28px Figtree,sans-serif;width:28px;height:28px;text-align:center;border-radius:50%;background:var(--dim);color:var(--soft)}
+.dias7 .es{outline:2px solid var(--acc);outline-offset:1px}
+.dias7 .si{background:var(--c);color:var(--on)}
+.quienes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.quienes button{background:var(--card);min-height:46px}
+.quienes [aria-pressed=true]{background:var(--c);color:var(--on)}
+.ficha{display:flex;gap:16px;align-items:center;background:var(--card);border-radius:24px;padding:16px}
+.ficha b,.ficha span:not(.disco),.ficha small{display:block}
+.ficha b{font-size:18px}.ficha small{font-size:15px;font-weight:700;color:var(--acc);margin-top:2px}
+.logros p{margin:0}
+.vitrina{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.vitrina button{display:grid;justify-items:center;align-content:start;gap:4px;padding:12px 4px;border-radius:20px;line-height:1.25;animation:llega .5s calc(var(--n)*30ms) var(--out) backwards}
+.vitrina.ya button{animation:none}
+.vitrina button[aria-pressed=true]{background:var(--card)}
+.vitrina .disco{margin-bottom:4px}
+.vitrina b{font-size:14px}.vitrina small{font-weight:400;font-size:14px;color:var(--soft)}
+.premio{display:flex;justify-content:center;gap:10px}.premio .disco+.disco,.premio .disco:not(:only-child){width:88px;height:88px}.premio .disco{width:112px;height:112px;background:var(--on);color:var(--c)}.premio{margin-bottom:10px}#fiesta .premio svg.i{width:46px;height:46px;stroke-width:2;stroke-dasharray:none;animation:none}#fiesta .premio .disco:not(:only-child) svg.i{width:36px;height:36px}
 .hub .turno{background:var(--c);color:var(--on)}
 .hub .turno svg,.hub .turno span span{color:inherit}
 .juego{--c:light-dark(#2a1650,#22123f);--ink:#fff}
@@ -523,8 +552,8 @@ body:has(.capa),body:has(dialog[open]){overflow:hidden}
 <script src="config.js"></script>
 <script src="nube.js?v=5"></script>
 <script src="fiesta.js?v=4"></script>
-<script src="extras.js?v=7"></script>
+<script src="extras.js?v=8"></script>
 <script src="juegos.js?v=3"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
