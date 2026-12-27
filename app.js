@@ -429,13 +429,34 @@ $("share").onclick=async()=>{
   }catch(e){if(e.name!=="AbortError")prompt("Copia el enlace:",url)}
 };
 function sinLlave(){
-  const crear=location.hash==="#crear";
-  noData(crear?"Crea el espacio de la familia":"Falta el enlace familiar",crear?"Se hace una sola vez. Después comparte el enlace con Diana y Liz.":"Abre el enlace completo que te compartieron por WhatsApp.");
+  noData("Entra al espacio de la familia","Diana, Liz y Abelis comparten un solo espacio. Se entra con el enlace familiar completo, que es más largo que este.");
   $("sum").textContent="Metas de la familia";
-  if(!crear)return;
-  const b=document.createElement("button");
-  b.className="save";b.textContent="Crear espacio familiar";$("state").append(document.createElement("br"),b);
-  b.onclick=async()=>{b.disabled=true;try{await Nube.crear();warn("");start()}catch{b.disabled=false;warn("No se pudo crear el espacio. Revisa tu conexión e intenta otra vez.")}};
+  const d=document.createElement("div");d.className="puerta";
+  d.innerHTML=`<form><label for="pega">Ya me enviaron el enlace</label><input id="pega" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pégalo aquí"><p id="pega-mal" role="alert" hidden></p><button class="save">Entrar</button></form>
+  <div><b>Todavía no tenemos espacio</b><p>Lo crea una sola persona y después se lo envía a los otros dos.</p><button type="button" class="otra">Crear espacio familiar</button></div>`;
+  $("state").append(d);
+  const mal=t=>{$("pega-mal").textContent=t;$("pega-mal").hidden=!t};
+  d.querySelector("form").onsubmit=e=>{
+    e.preventDefault();
+    const m=$("pega").value.match(/k=([a-f0-9]{64})(?![a-f0-9])/i);
+    if(!m){mal("Ese no es el enlace completo. Pide que te lo envíen con el botón Compartir de la app.");return}
+    location.hash="k="+m[1].toLowerCase();
+  };
+  const b=d.querySelector(".otra");
+  b.onclick=async()=>{
+    b.disabled=true;b.textContent="Creando…";
+    try{await Nube.crear();warn("");listo()}
+    catch{b.disabled=false;b.textContent="Crear espacio familiar";warn("No se pudo crear el espacio. Revisa tu conexión e intenta otra vez.")}
+  };
+}
+function listo(){
+  noData("Tu espacio está listo","Envía este enlace a los otros dos por WhatsApp. Guárdalo también en tu chat: es la llave para entrar desde otro celular.");
+  $("sum").textContent="Metas de la familia";
+  const d=document.createElement("div");d.className="puerta";
+  d.innerHTML='<button type="button" class="save">Enviar enlace familiar</button><button type="button" class="otra">Ver las metas</button>';
+  $("state").append(d);
+  d.children[0].onclick=()=>$("share").click();
+  d.children[1].onclick=start;
 }
 const X=Extras({$,icon,cats,people,tres,corto,months,num,cifra,pct,hecha,mine,media,partesDe,suma,racha,dia,aplausos,guarda,lee,write,cambiar,sumarParte,aviso,render,novedades,
   get goals(){return goals},get otros(){return otros},get db(){return db},get who(){return who},get loaded(){return loaded},
