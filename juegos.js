@@ -177,7 +177,7 @@ const tarjeta=()=>{
   const x=ahora(),mio=!acabo(x)&&x.turno===A.yo&&!!A.yo;
   return {k:"cajas",mio,titulo:nombre,texto:acabo(x)?(ganador(x)?titulo(x):"Quedaron empatados")+" Toca para la revancha.":!x.turno?"Un juego por turnos para los tres":mio?"Te toca":`Le toca a ${corto(x.turno)}`};
 };
-return {B,abre,tarjeta,avisa:()=>B.pendiente(abre)};
+return {B,abre,tarjeta,avisa:()=>B.pendiente(abre,x=>lee("metas-juego-fin")!==claveFin(x)&&titulo(x)+` ${nombre}`)};
 }
 
 // Bingo de 75 balotas. Todo sale de la semilla: los tres celulares ven los mismos cartones y el mismo orden.
@@ -309,7 +309,7 @@ const tarjeta=()=>{
   const x=ahora(),fin=acabo(x),mio=!fin&&x.turno===A.yo&&!!A.yo;
   return {k:"bingo",mio,titulo:nombre,texto:fin?titulo(x)+" Toca para la revancha.":!x.turno?"Un cartón para cada uno":mio?"Te toca sacar":`Le toca a ${corto(x.turno)}`};
 };
-return {B,abre,tarjeta,avisa:()=>B.pendiente(abre,titulo)};
+return {B,abre,tarjeta,avisa:()=>B.pendiente(abre,x=>lee("metas-bingo-fin")!==cual(x)&&titulo(x))};
 }
 
 function dijo(){
@@ -541,5 +541,5 @@ function llega(){
   if(!A.yo||document.querySelector("dialog[open],.capa,#intro")||Fiesta.abierta)return;
   juegos.some(j=>j.avisa());
 }
-return {llega,abre:k=>juegos[["cajas","bingo","dijo"].indexOf(k)].abre(),tarjetas:()=>juegos.map(j=>j.tarjeta())};
+return {llega,abre:k=>juegos[["cajas","bingo","dijo"].indexOf(k)].abre(),tarjetas:()=>juegos.map(j=>j.tarjeta()),ganadas:()=>juegos.map(j=>({titulo:j.tarjeta().titulo,g:j.B.ahora().ganadas||{}}))};
 };

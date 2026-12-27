@@ -375,13 +375,19 @@ function semana(w){
   for(const o of A.otros)if(o.tipo==="aplauso"&&o.de===w)cae(o.at);
   return {dias,ok,activos:dias.filter(Boolean).length};
 }
+// Partidas ganadas en todos los juegos. Sin partidas terminadas no ocupa espacio.
+function marcador(){
+  const j=A.juegos.ganadas(),l=tres.map(([p])=>({p,n:j.reduce((s,x)=>s+(x.g[p]||0),0),t:j.filter(x=>x.g[p]).map(x=>`${x.titulo} ${x.g[p]}`).join(", ")})),max=Math.max(...l.map(x=>x.n));
+  if(!max)return "";
+  return `<section class="partidas"><h3>Partidas ganadas</h3>${l.sort((a,b)=>b.n-a.n).map(x=>`<div data-who="${x.p}"><b>${corto(x.p)}</b><b class="n">${x.n}</b><span class="barra"><i style="--v:${x.n/max}"></i></span><small>${x.t||"Le falta la primera"}</small></div>`).join("")}</section>`;
+}
 function logros(){
   const c=capa("logros","Logros",A.yo||"abelis",`<div class="in">${cab("Logros")}<div class="cuerpo"></div></div>`),el=c.el.querySelector(".cuerpo"),hoy=(new Date().getDay()+6)%7;
   let w=A.yo||"abelis",m=null;
   const pinta=()=>{
     const l=medallas(w),si=l.filter(x=>x.ok).length,x=l.find(y=>y.id===m)||falta1(l)||l[0];c.el.dataset.who=w;
     el.innerHTML=`<section class="resumen"><h3>Esta semana</h3>${tres.map(([p])=>{const s=semana(p);return `<div data-who="${p}"><b>${corto(p)}</b><span class="dias7" aria-hidden="true">${s.dias.map((d,i)=>`<i class="${d?"si":""}${i===hoy?" es":""}">${"LMMJVSD"[i]}</i>`).join("")}</span><small>${s.activos?`Avances en ${cuantos(s.activos,"día","días")}`:"Sin avances todavía"}${s.ok?` y ${cuantos(s.ok,"meta cumplida","metas cumplidas")}`:""}</small></div>`}).join("")}</section>
-    <section class="meda"><h3>Medallas</h3><div class="quienes" role="group" aria-label="Medallas de">${tres.map(([p])=>`<button data-w="${p}" data-who="${p}" aria-pressed="${p===w}">${corto(p)}</button>`).join("")}</div>
+    ${marcador()}<section class="meda"><h3>Medallas</h3><div class="quienes" role="group" aria-label="Medallas de">${tres.map(([p])=>`<button data-w="${p}" data-who="${p}" aria-pressed="${p===w}">${corto(p)}</button>`).join("")}</div>
     <div class="ficha">${disco(x)}<div><b>${x.t}</b><span>${x.como}</span><small>${x.ok?w===A.yo?"Ya es tuya":`Ya es de ${corto(w)}`:`Va en ${num(x.va)} de ${num(x.meta)}`}</small></div></div>
     <p class="nota">${corto(w)} tiene ${si} de ${l.length} medallas</p>
     <div class="vitrina">${l.map((y,i)=>`<button data-m="${y.id}" aria-pressed="${y===x}" style="--n:${i}">${disco(y)}<b>${y.t}</b><small>${y.ok?"Lograda":`${num(y.va)} de ${num(y.meta)}`}</small></button>`).join("")}</div></section>`;

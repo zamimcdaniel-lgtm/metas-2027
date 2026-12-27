@@ -368,6 +368,11 @@ body:has(.capa),body:has(dialog[open]){overflow:hidden}
 .ficha b,.ficha span:not(.disco),.ficha small{display:block}
 .ficha b{font-size:18px}.ficha small{font-size:15px;font-weight:700;color:var(--acc);margin-top:2px}
 .logros p{margin:0}
+.partidas>div{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;background:var(--card);border-radius:20px;padding:14px 16px}
+.partidas .n{font:600 22px/1.2 Unbounded,sans-serif}
+.partidas .barra{grid-column:1/-1;height:8px;border-radius:9px;background:var(--dim);overflow:hidden}
+.partidas .barra i{display:block;height:100%;border-radius:9px;background:var(--c);transform:scaleX(var(--v));transform-origin:0 50%;transition:transform .5s var(--out)}
+.partidas small{grid-column:1/-1;font-size:15px;color:var(--soft)}
 .vitrina{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .vitrina button{display:grid;justify-items:center;align-content:start;gap:4px;padding:12px 4px;border-radius:20px;line-height:1.25;animation:llega .5s calc(var(--n)*30ms) var(--out) backwards}
 .vitrina.ya button{animation:none}
@@ -552,8 +557,8 @@ body:has(.capa),body:has(dialog[open]){overflow:hidden}
 <script src="config.js"></script>
 <script src="nube.js?v=5"></script>
 <script src="fiesta.js?v=4"></script>
-<script src="extras.js?v=8"></script>
-<script src="juegos.js?v=3"></script>
+<script src="extras.js?v=9"></script>
+<script src="juegos.js?v=4"></script>
 <script src="app.js?v=9"></script>
 </body>
 </html>
