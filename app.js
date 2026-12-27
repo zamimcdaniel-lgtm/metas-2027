@@ -41,9 +41,10 @@ const aplausos=id=>otros.filter(o=>o.tipo==="aplauso"&&o.meta===id);
 // Guardado
 function warn(t){$("warn").textContent=t;$("warn").hidden=!t}
 let queue=Promise.resolve();
+let guardando=0;
 function write(fn){
-  const r=queue.then(fn);
-  queue=r.catch(()=>{});
+  const r=queue.then(fn),fin=()=>{guardando--};
+  guardando++;queue=r.then(fin,fin);
   return r.then(()=>{warn("");return true},()=>{warn("No se pudo guardar. Revisa tu conexión. Luego intenta otra vez.");sonar.error();render();return false});
 }
 // Se ve al instante; si no se guarda, vuelve a como estaba.
@@ -480,6 +481,19 @@ async function start(){
     (primera?X.abre().then(novedades):novedades()).then(J.llega);
   },()=>{clearTimeout(timer);loaded?warn("Se perdió la conexión. Vuelve a abrir la página para ver los cambios."):lost()});
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&loaded){render();novedades()}});
-start();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){alDia();if(loaded){render();novedades()}}});
+
+// Al abrir o volver, si hay una versión nueva publicada, se recarga sola. Nunca en medio de algo.
+const version=t=>(t.match(/\w+\.js\?v=\d+/g)||[]).join();
+const ocupado=()=>guardando||Fiesta.abierta||!$("toast").hidden||$("pega")?.value||document.querySelector("dialog[open],.capa")||document.activeElement?.matches("input,textarea,select");
+async function alDia(){
+  try{
+    const r=await fetch(location.pathname+location.search,{cache:"reload"});
+    if(!r.ok)return;
+    const nueva=version(await r.text()),esta=version([...document.scripts].map(s=>s.getAttribute("src")||"").join(" "));
+    if(!nueva||nueva===esta||ocupado()||sessionStorage.getItem("metas-version")===nueva)return;
+    sessionStorage.setItem("metas-version",nueva);location.reload();
+  }catch{}
+}
+start();alDia();
 }
