@@ -285,7 +285,7 @@ async function postal(){
 async function comparte(p){
   const b=await p,f=new File([b],"nuestro-2027.png",{type:"image/png"});
   if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==="AbortError")return}}
-  const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);
+  baja_(b,f.name);
   A.aviso("Imagen descargada",null,3500);
 }
 
@@ -302,6 +302,33 @@ function instalar(){
     d.style.padding=0;d.querySelector(".save").onclick=cierra;return d});
 }
 
+// Papelera y copia de seguridad
+function papelera(){
+  hoja("Papelera",cierra=>{
+    const d=crea(A.tirados.length?`<p class="nota">Nada se pierde: toca una meta para que vuelva a su lista.</p><ul class="tira">${A.tirados.map(g=>`<li data-who="${esc(g.who)}"><span><b>${esc(g.title)}</b><span>${esc(corto(g.who)||"Los tres")}</span></span><button type="button" data-id="${esc(g.id)}">Recuperar</button></li>`).join("")}</ul>`:`<p class="nota">Está vacía. Si eliminas una meta, queda aquí y la puedes recuperar.</p><button class="save">Entendido</button>`,"hj");
+    d.style.padding=0;
+    d.onclick=async e=>{
+      if(e.target.closest(".save"))return cierra();
+      const b=e.target.closest("[data-id]");if(!b||b.disabled)return;
+      b.disabled=true;b.textContent="Un momento…";
+      if(await A.recupera(b.dataset.id)){sonar.avance();b.closest("li").remove();A.aviso("La meta volvió a su lista",null,3500);if(!d.querySelector("li"))cierra()}
+      else{b.disabled=false;b.textContent="Recuperar"}
+    };
+    return d});
+}
+function respaldo(){
+  hoja("Copia de seguridad",cierra=>{
+    const d=crea(`<p class="nota">Descarga un archivo con las metas, los avances y los mensajes de los tres. Guárdalo donde quieras: Drive, el correo o este celular.</p><button class="save">Descargar la copia</button>`,"hj");
+    d.style.padding=0;
+    d.querySelector(".save").onclick=()=>{
+      const n=new Date(),dia=[n.getFullYear(),n.getMonth()+1,n.getDate()].map(x=>String(x).padStart(2,"0")).join("-");
+      baja_(new Blob([JSON.stringify({app:"Metas 2027",fecha:n.toISOString(),metas:A.goals,otros:A.otros,papelera:A.tirados},null,1)],{type:"application/json"}),`metas-2027-${dia}.json`);
+      cierra();sonar.guardar();A.aviso("Copia descargada",null,3500);
+    };
+    return d});
+}
+function baja_(b,nombre){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=nombre;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}
+
 // Sección “Nuestro año”
 let pinta="";
 function hub(){
@@ -315,12 +342,12 @@ function hub(){
     caja("historia","ancho",icon(play),nombreAno(),A.goals.length?`${num(ok)} de ${cuantos(A.goals.length,"meta cumplida","metas cumplidas")} entre los tres`:"Se arma con las metas de los tres")+
     A.juegos.tarjetas().map(j=>`<button data-h="${j.k}" class="${j.k==="dijo"?"baja":""}${j.mio?` turno" data-who="${A.yo}`:""}">${icon(signo[j.k]||rejilla)}<span><b>${j.titulo}</b><span>${j.texto}</span></span></button>`).join("")+
     caja("album","",f.length?`<span class="pila">${f.slice(0,3).map(g=>`<img alt="" src="${esc(g.mini)}">`).join("")}</span>`:icon(libro),"Álbum",f.length?cuantos(f.length,"foto","fotos"):"Una foto por cada logro")+
-    caja("capsula","",icon(sobre),"Cápsula del tiempo",cap)+
+    caja("capsula","",icon(sobre),"Cápsula",cap)+
     (puesta()?"":caja("instalar","baja",icon(baja),"Ponerla en la pantalla de inicio","Se abre como cualquier app"))+
-    `</div><p class="yo">${A.yo?`Este celular es de ${corto(A.yo)}`:"¿De quién es este celular?"}<button data-h="quien">${A.yo?"Cambiar":"Elegir"}</button></p>`;
+    `</div><p class="yo">${A.yo?`Este celular es de ${corto(A.yo)}`:"¿De quién es este celular?"}<button data-h="quien">${A.yo?"Cambiar":"Elegir"}</button></p>`+(A.vivo?`<p class="yo"><button data-h="papelera">Papelera</button><button data-h="respaldo">Copia de seguridad</button></p>`:"");
   if(h!==pinta){pinta=h;el.innerHTML=h}
 }
-const hace={cajas:()=>A.juegos.abre("cajas"),bingo:()=>A.juegos.abre("bingo"),dijo:()=>A.juegos.abre("dijo"),historia,album,capsula,instalar,quien:()=>quien().then(()=>A.novedades())};
+const hace={cajas:()=>A.juegos.abre("cajas"),bingo:()=>A.juegos.abre("bingo"),dijo:()=>A.juegos.abre("dijo"),historia,album,capsula,instalar,papelera,respaldo,quien:()=>quien().then(()=>A.novedades())};
 $("hub").onclick=e=>{const b=e.target.closest("[data-h]");if(b){if(b.dataset.h!=="historia")sonar.toque();hace[b.dataset.h]()}};
 
 return {quien,foto,verFoto,aporte,hoja,hub,entrada,abre,capa,cab,esc};

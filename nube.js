@@ -6,6 +6,8 @@ const leer=()=>{
   try{if(m)localStorage.setItem(GUARDADA,m[1]);return m?m[1]:localStorage.getItem(GUARDADA)}catch{return m&&m[1]}
 };
 const cuenta=k=>['metas-'+k.slice(0,24)+'@example.com',k.slice(24)];
+// Un registro dañado no debe tumbar a los demás.
+const abre=d=>{try{const x=JSON.parse(d.data().data);return x&&typeof x==='object'?x:null}catch{return null}};
 const poner=k=>history.replaceState(null,'','#k='+k);
 let app;
 // App con nombre propio y sesión solo en memoria: no toca la sesión de Brújula en el mismo navegador.
@@ -31,12 +33,17 @@ window.Nube={
     poner(k);
     const fs=app.firestore(),col=fs.collection('usuarios').doc(user.uid).collection('registros');
     const ref=p=>col.doc(PRE+p.split('/')[1]);
+    // Tirar marca el registro sin vaciarlo: se puede recuperar cuando sea.
+    const marca=(r,borrado)=>fs.runTransaction(async t=>{const s=await t.get(r);if(s.exists&&s.data().data)t.set(r,{...s.data(),borrado,t:Date.now()});else if(!borrado)throw new Error('ya no existe')});
     const fila=d=>({data:d?JSON.stringify(d):'',t:Date.now(),borrado:!d});
+    const lista=(s,borrado)=>s.docs.filter(d=>d.id.startsWith(PRE)&&!!d.data().borrado===borrado).map(d=>({id:d.id.slice(PRE.length),t:d.data().t||0,x:abre(d)})).filter(d=>d.x).map(({id,t,x})=>({id,t,data:()=>x}));
     // Las transacciones fallan sin internet en vez de quedarse esperando.
     return {
       doc:p=>({
         set:d=>fs.runTransaction(async t=>{t.set(ref(p),fila(d))}),
         delete:()=>fs.runTransaction(async t=>{t.set(ref(p),fila(null))}),
+        tirar:()=>marca(ref(p),true),
+        recuperar:()=>marca(ref(p),false),
         // Si se pasa una base, sirve para estrenar un registro que todavía no existe.
         update:(d,base)=>fs.runTransaction(async t=>{
           const s=await t.get(ref(p));
@@ -55,7 +62,7 @@ window.Nube={
       }),
       collection:()=>({onSnapshot:(ok,mal)=>col.orderBy(firebase.firestore.FieldPath.documentId()).startAt(PRE).endBefore('metas_`').onSnapshot(s=>ok({
         metadata:s.metadata,
-        docs:s.docs.filter(d=>d.id.startsWith(PRE)&&!d.data().borrado).map(d=>({id:d.id.slice(PRE.length),data:()=>JSON.parse(d.data().data)}))
+        docs:lista(s,false),tirados:lista(s,true)
       }),mal)})
     };
   }

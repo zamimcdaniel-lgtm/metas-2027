@@ -20,7 +20,7 @@ const months=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto",
 const num=n=>new Intl.NumberFormat("es-CO",{maximumFractionDigits:2}).format(n);
 const guarda=(k,v)=>{try{localStorage.setItem(k,v)}catch{}},lee=k=>{try{return localStorage.getItem(k)}catch{return null}};
 const isWho=w=>orden.includes(w);
-let who="abelis",yo=lee("metas-yo"),goals=[],otros=[],loaded=false,db=null,editId=null,toastT,toastFn;
+let who="abelis",yo=lee("metas-yo"),goals=[],otros=[],tirados=[],loaded=false,vivo=false,db=null,editId=null,toastT,toastFn;
 if(yo==="todos"||!isWho(yo))yo=null;
 const rows=new Map();
 
@@ -42,8 +42,10 @@ const aplausos=id=>otros.filter(o=>o.tipo==="aplauso"&&o.meta===id);
 function warn(t){$("warn").textContent=t;$("warn").hidden=!t}
 let queue=Promise.resolve();
 let guardando=0;
+// Lo que se toca antes de conectar espera a que haya conexión.
+let conexion=Promise.reject(new Error("sin conexión"));conexion.catch(()=>{});
 function write(fn){
-  const r=queue.then(fn),fin=()=>{guardando--};
+  const r=queue.then(()=>conexion).then(fn),fin=()=>{guardando--};
   guardando++;queue=r.then(fin,fin);
   return r.then(()=>{warn("");return true},()=>{warn("No se pudo guardar. Revisa tu conexión. Luego intenta otra vez.");sonar.error();render();return false});
 }
@@ -84,22 +86,25 @@ function desmarcar(g){
   if(g.diaria&&(g.dias||[]).includes(dia()))return marcarDia(g);
   return cambiar(g,()=>({progress:g.diaria?99:antes.get(g.id)??0,doneAt:0}));
 }
+const semana=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
 const hitos=[3,7,14,21,30,50,100,200,300,365];
-async function marcarDia(g){
-  const hoy=dia(),tenia=(g.dias||[]).includes(hoy),t=Date.now(),quien=yo||g.who;
+async function marcarDia(g,atras=0){
+  const hoy=dia(atras),tenia=(g.dias||[]).includes(hoy),t=Date.now(),quien=yo||g.who;
   const tarea=cambiar(g,x=>{
     const s=new Set(x.dias||[]);tenia?s.delete(hoy):s.add(hoy);
     const y={...x,dias:[...s].sort()};
     return {dias:y.dias,...cierre(y,t,quien)};
   });
-  if(tenia){sonar.cerrar();return tarea}
+  const ayer=async()=>{if(await tarea&&atras)aviso(tenia?"Ayer quedó sin marcar":"Ayer quedó marcado",()=>marcarDia(goals.find(x=>x.id===g.id)||g,dia(1)===hoy?1:2))};
+  if(tenia){sonar.cerrar();await ayer();return tarea}
   const n=racha(g),fila=rows.get(g.id);
   fila.classList.remove("late");void fila.offsetWidth;fila.classList.add("late");
   Fiesta.chispa(fila.firstChild,26,"#ffc526");
   if(!hitos.includes(n))sonar.racha(n);
   if(!await tarea)return;
-  if(hecha(g))festeja(g);
-  else if(hitos.includes(n))celebra({tipo:"racha",titulo:g.title,who:g.who,grande:n+" días seguidos"});
+  if(hecha(g))return festeja(g);
+  ayer();
+  if(hitos.includes(n)&&(!atras||n>1))celebra({tipo:"racha",titulo:g.title,who:g.who,grande:n+" días seguidos"});
 }
 async function aportar(g){
   if(!await soy())return;
@@ -130,8 +135,9 @@ function reaccion(g,listo){
 let viendo=false;
 const libre=()=>!viendo&&!Fiesta.abierta&&!document.querySelector("dialog[open],.capa,#intro");
 async function novedades(){
-  if(!loaded||!yo||!libre())return;
-  const v=new Set(JSON.parse(lee("metas-vistas")||"[]")),lista=[];
+  if(!vivo||!yo||!libre())return;
+  let v;try{v=new Set(JSON.parse(lee("metas-vistas")||"[]"))}catch{v=new Set()}
+  const lista=[];
   for(const a of otros.filter(o=>o.tipo==="aplauso"&&o.de!==yo)){
     const g=goals.find(x=>x.id===a.meta);
     if(g&&(g.who===yo||g.who==="todos"))lista.push(["a"+a.id+a.at,()=>{
@@ -143,8 +149,7 @@ async function novedades(){
   if(!nuevas.length)return;
   viendo=true;
   nuevas.forEach(([k])=>v.add(k));guarda("metas-vistas",JSON.stringify([...v].slice(-400)));
-  for(const [,f] of nuevas.slice(0,4))await f();
-  viendo=false;
+  try{for(const [,f] of nuevas.slice(0,4))await f()}finally{viendo=false}
 }
 
 // Filas
@@ -181,6 +186,7 @@ function makeRow(id){
   q(".open").onclick=()=>openForm(g());
   r.oninput=()=>{q("output").textContent=r.value+"%";li.style.setProperty("--v",r.value);sonar.paso(+r.value)};
   r.onchange=()=>{const x=g();if(x){antes.set(id,Math.min(90,pct(x)));avanzar(x,+r.value)}};
+  q(".sem").onclick=e=>{const x=g();if(x&&e.target.closest(".ayer"))marcarDia(x,1)};
   q(".dias .hoy").onclick=()=>marcarDia(g());
   q(".eq .hoy").onclick=()=>aportar(g());
   q(".fotito").onclick=()=>{const x=g();x.mini?X.verFoto(x):X.foto(x)};
@@ -205,8 +211,11 @@ function pinta(li,g){
   q(".dias").hidden=ok||!d;
   if(d&&!ok){
     const s=new Set(g.dias||[]),hoy=s.has(dia());
-    q(".sem").innerHTML=[6,5,4,3,2,1,0].map(i=>{const f=new Date();f.setDate(f.getDate()-i);return `<i class="${s.has(dia(i))?"si":""}${i?"":" ya"}">${"DLMMJVS"[f.getDay()]}</i>`}).join("");
-    q(".dias p").textContent=n?`${n} ${n===1?"día":"días"} de racha. Van ${s.size} de ${g.obj||30}.`:s.size?`Ya llevas ${s.size} de ${g.obj||30} días. Hoy puedes retomar.`:`Tu primer día puede ser hoy. La meta son ${g.obj||30}.`;
+    const cual=i=>{const f=new Date();f.setDate(f.getDate()-i);return f.getDay()};
+    const sem=[6,5,4,3,2,1,0].map(i=>{const si=s.has(dia(i)),l="DLMMJVS"[cual(i)];return i===1?`<button class="ayer${si?" si":""}" aria-pressed="${si}" aria-label="Ayer, ${semana[cual(1)]}">${l}</button>`:`<i class="${si?"si":""}${i?"":" ya"}">${l}</i>`}).join("");
+    if(li.dataset.sem!==sem){li.dataset.sem=sem;q(".sem").innerHTML=sem}
+    const roto=!s.has(dia(1))&&s.has(dia(2));
+    q(".dias p").textContent=roto?`Ayer quedó sin marcar. Si lo hiciste, toca la ${"DLMMJVS"[cual(1)]} y sigue tu racha.`:n?`${n} ${n===1?"día":"días"} de racha. Van ${s.size} de ${g.obj||30}.`:s.size?`Ya llevas ${s.size} de ${g.obj||30} días. Hoy puedes retomar.`:`Tu primer día puede ser hoy. La meta son ${g.obj||30}.`;
     const b=q(".dias .hoy");b.textContent=hoy?"Hoy cumplida":"Hoy lo hice";b.classList.toggle("ok",hoy);b.setAttribute("aria-pressed",hoy);
   }
   q(".eq").hidden=!eq;
@@ -257,12 +266,21 @@ function partesDe(){
   const T=v.reduce((a,b)=>a+b,0);
   return T?v.map(x=>x/T):[1/3,1/3,1/3];
 }
+const alla=g=>{const li=rows.get(g.id);if(!li)return;li.scrollIntoView({block:"center",behavior:Fiesta.quieto.matches?"auto":"smooth"});li.classList.remove("mira");void li.offsetWidth;li.classList.add("mira")};
+// Un solo siguiente paso, y se puede hacer ahí mismo.
 function consejo(all){
+  if(who===yo&&vivo){
+    const d=all.find(g=>g.diaria&&!hecha(g)&&!(g.dias||[]).includes(dia()));
+    if(d)return [`Hoy falta: ${d.title}`,"Hecho",()=>marcarDia(d)];
+    const j=J.tarjetas().find(x=>x.mio);
+    if(j)return [`Te toca en ${j.titulo}`,"Jugar",()=>J.abre(j.k)];
+  }
   if(!all.length)return "";
   const d=all.find(g=>g.diaria&&!hecha(g)&&!(g.dias||[]).includes(dia()));
   if(d)return `Hoy falta: ${d.title}`;
   const cerca=all.filter(g=>!hecha(g)&&pct(g)>=50).sort((a,b)=>pct(b)-pct(a))[0];
-  if(cerca)return `A ${100-pct(cerca)}% de cumplir “${cerca.title}”`;
+  if(cerca)return [`A ${100-pct(cerca)}% de cumplir “${cerca.title}”`,"Ver",()=>alla(cerca)];
+  if(all.some(g=>g.diaria&&!hecha(g))&&who===yo)return "Lo de hoy ya está hecho.";
   if(all.every(g=>!pct(g)))return who==="todos"?"El primer aporte mueve el 2027 de los tres.":"Da el primer paso, por pequeño que sea.";
   return "";
 }
@@ -295,7 +313,7 @@ function render(){
   $("year").querySelectorAll(".level").forEach((l,i)=>l.style.setProperty("--p",eq?p*[1,sl+sa,sa][i]:i?0:p));
   $("pct").hidden=!base.length;cuenta(avg);
   $("sum").textContent=base.length?`${done} de ${base.length} ${base.length===1?"meta cumplida":"metas cumplidas"}${eq?" entre los tres":""}`:"El 2027 se llena a medida que avanzas";
-  const c=consejo(all);$("tip").textContent=c;$("tip").hidden=!c;
+  const c=[].concat(consejo(all));if($("tip").firstChild.textContent!==c[0])$("tip").firstChild.textContent=c[0];$("tip-ir").textContent=c[1]||"";$("tip-ir").hidden=!c[1];$("tip-ir").onclick=()=>{sonar.toque();c[2]()};$("tip").hidden=!c[0];
   $("state").hidden=all.length>0;if(!all.length)vacio();
   const key=g=>[hecha(g)?1:0,g.month||13,g.createdAt||0];
   const sorted=[...all].sort((a,b)=>{const x=key(a),y=key(b);return x[0]-y[0]||x[1]-y[1]||x[2]-y[2]});
@@ -327,24 +345,44 @@ const pista=()=>{
   $("f-dias").hidden=eq||f.modo.value!=="dia";
   $("f-eq").hidden=!eq;$("f-total").required=eq;
 };
-let original="";
+let original="",listoForm=false;
 const estado=()=>JSON.stringify([$("f-title").value,f.cat.value,f.month.value,$("f-note").value,f.modo.value,f.obj.value,$("f-total").value]);
-function openForm(g,idea){
-  editId=g?g.id:null;
-  const d=g||idea||{},w=g?g.who:who;
-  $("form").dataset.eq=w==="todos"?1:0;
-  $("dt").textContent=g?"Editar meta":w==="todos"?"Nueva meta de los tres":"Nueva meta de "+people.find(p=>p[0]===w)[1];
+// Lo escrito y no guardado no se pierde al cerrar.
+const campos=()=>{const t=$("f-total").value;return{title:$("f-title").value,cat:f.cat.value,month:+f.month.value,note:$("f-note").value,diaria:f.modo.value==="dia",obj:+f.obj.value,total:t===""?"":cifra(t)}};
+const borrador=w=>{try{return JSON.parse(lee("metas-borrador-meta"))?.[w]}catch{}};
+const guardaBorrador=(w,d)=>{let b;try{b=JSON.parse(lee("metas-borrador-meta"))}catch{}b=b||{};if(d)b[w]=d;else delete b[w];guarda("metas-borrador-meta",JSON.stringify(b))};
+let formWho=who;
+function llena(d){
   $("f-title").value=d.title||"";f.cat.value=cats[d.cat]?d.cat:"Personal";
   f.month.value=String(d.month||0);$("f-note").value=d.note||"";
   f.modo.value=d.diaria?"dia":"paso";f.obj.value=String(d.obj||30);
   $("f-total").value=d.total===""?"":num(d.total||10);
+  pista();
+}
+function openForm(g,idea,cambios){
+  if(g&&!vivo){aviso("Para editar hace falta conexión",null,3500);sonar.error();return}
+  editId=g?g.id:null;
+  const d=g||idea||{},w=formWho=g?g.who:who;
+  if(!g&&!idea)cambios=borrador(w);
+  $("form").dataset.eq=w==="todos"?1:0;
+  $("dt").textContent=g?"Editar meta":w==="todos"?"Nueva meta de los tres":"Nueva meta de "+people.find(p=>p[0]===w)[1];
   $("f-save").textContent=g?"Guardar cambios":"Guardar meta";
-  $("f-del").hidden=!g;pista();original=estado();
+  $("f-del").hidden=!g;llena(d);original=estado();
+  $("f-bor").hidden=!cambios||!!g;if(cambios)llena(cambios);
   sonar.abrir();
   $("dlg").showModal();$("dlg").scrollTop=0;
   $(d.title?"dt":"f-title").focus();
 }
 const cierraForm=()=>{sonar.cerrar();$("dlg").close()};
+$("dlg").addEventListener("close",()=>{
+  const id=editId,w=formWho,cambio=!listoForm&&estado()!==original,d=campos();listoForm=false;
+  if(!id){
+    const algo=cambio&&(d.title.trim()||d.note.trim());
+    if(algo||$("f-bor").hidden===false)guardaBorrador(w,algo?d:null);
+    if(algo)aviso("Guardamos lo que escribiste",()=>{setWho(w);openForm(null)},6000,"Seguir");
+  }else if(cambio)aviso("No guardaste los cambios",()=>{const g=goals.find(x=>x.id===id);if(g)openForm(g,null,d)},8000,"Seguir editando");
+});
+$("f-bor").lastChild.onclick=()=>{guardaBorrador(formWho,null);llena({});original=estado();$("f-bor").hidden=true;sonar.toque();$("f-title").focus()};
 $("add").onclick=()=>openForm(null);
 $("f-cancel").onclick=cierraForm;
 $("dlg").onclick=e=>{if(e.target===$("dlg")&&estado()===original)cierraForm()};
@@ -354,7 +392,7 @@ $("form").onsubmit=async e=>{
   const title=$("f-title").value.trim(),eq=$("form").dataset.eq==="1",total=cifra($("f-total").value);
   if(!title){$("f-title").value="";$("f-title").reportValidity();return}
   if(eq&&!total){$("f-total").value="";$("f-total").reportValidity();return}
-  if(!db||$("f-save").disabled)return;
+  if($("f-save").disabled)return;
   const data={title,cat:f.cat.value,month:+f.month.value,note:$("f-note").value.trim()},diaria=!eq&&f.modo.value==="dia",obj=+f.obj.value;
   const nueva=!editId,texto=$("f-save").textContent,t=Date.now(),de=who;
   $("f-save").disabled=true;$("f-save").textContent="Guardando…";
@@ -370,21 +408,17 @@ $("form").onsubmit=async e=>{
     }));
   $("f-save").disabled=false;$("f-save").textContent=texto;
   if(!ok){$("dt").textContent="No se guardó, intenta otra vez";$("dlg").scrollTop=0;return}
-  $("dlg").close();
+  if(nueva)guardaBorrador(de,null);
+  listoForm=true;$("dlg").close();
   if(nueva)celebra({tipo:"guardar",titulo:title,who:de,grande:"¡Meta guardada!"});else sonar.avance();
 };
+const recupera=id=>write(()=>db.doc("goals/"+id).recuperar());
 $("f-del").onclick=async()=>{
   const g=goals.find(x=>x.id===editId);
-  $("dlg").close();if(!g)return;
+  listoForm=true;$("dlg").close();if(!g)return;
   sonar.cerrar();
-  let foto=null;
-  if(!await write(async()=>{
-    if(g.mini)foto=await db.foto(g.id).get();
-    await db.doc("goals/"+g.id).delete();
-    if(foto)await db.foto(g.id).delete();
-  }))return;
-  const {id,...data}=g;
-  aviso("Meta eliminada",()=>write(async()=>{if(foto)await db.foto(id).set(foto);await db.doc("goals/"+id).set(data)}));
+  // La meta y su foto quedan en la papelera, no se vacían.
+  if(await write(()=>db.doc("goals/"+g.id).tirar()))aviso("Meta en la papelera",()=>recupera(g.id));
 };
 
 // Pestañas, deslizar y tocar el año
@@ -409,10 +443,13 @@ const bocina=()=>{
 };
 $("snd").onclick=()=>{Fiesta.alternar();bocina();if(Fiesta.sonido)sonar.toque()};
 bocina();
-{
+function faltan(){
   const hoy=new Date(),dias=x=>Math.ceil((x-hoy)/864e5),a=dias(new Date(2027,0,1)),b=dias(new Date(2028,0,1));
   $("days").textContent=a>0?(a===1?"Mañana empieza 2027":`Faltan ${a} días para 2027`):b>0?(b===1?"Último día de 2027":`Quedan ${b} días de 2027`):"El 2027 ya terminó";
 }
+faltan();
+// Al bajar, el botón se encoge para no tapar las metas.
+{let y=0;addEventListener("scroll",()=>{const v=scrollY;if(Math.abs(v-y)<12)return;document.body.classList.toggle("corre",v>y&&v>120);y=v},{passive:true})}
 addEventListener("hashchange",()=>location.reload());
 
 // Arranque
@@ -459,8 +496,9 @@ function listo(){
   d.children[0].onclick=()=>$("share").click();
   d.children[1].onclick=start;
 }
-const A={$,icon,cats,people,tres,corto,months,num,cifra,pct,hecha,mine,media,partesDe,suma,racha,dia,aplausos,guarda,lee,write,cambiar,sumarParte,aviso,render,novedades,
-  get goals(){return goals},get otros(){return otros},get db(){return db},get who(){return who},get loaded(){return loaded},
+const nada=()=>Promise.reject(new Error("sin conexión")),SINDB={doc:()=>({set:nada,update:nada,delete:nada}),foto:()=>({get:nada,set:nada,delete:nada})};
+const A={$,icon,cats,people,tres,corto,months,num,cifra,pct,hecha,mine,media,partesDe,suma,racha,dia,recupera,aplausos,guarda,lee,write,cambiar,sumarParte,aviso,render,novedades,
+  get goals(){return goals},get otros(){return otros},get db(){return db||SINDB},get tirados(){return tirados},get vivo(){return vivo},get who(){return who},get loaded(){return loaded},
   get yo(){return yo},set yo(w){yo=w;guarda("metas-yo",w)},setWho,camara};
 const X=Extras(A),J=A.juegos=Juegos(A,X);
 async function start(){
@@ -468,20 +506,48 @@ async function start(){
   setWho(isWho(w)?w:yo||"abelis");
   if(!Nube.llave()){sinLlave();return}
   X.entrada();
-  const lost=()=>noData("No pudimos cargar las metas","Revisa que tengas internet y que hayas abierto el enlace completo.");
-  const timer=setTimeout(lost,10000);
-  try{db=await Nube.abrir()}catch{clearTimeout(timer);lost();return}
+  // Lo último visto en este celular sale al instante, y también sin internet.
+  const c=copia();
+  if(c&&!loaded)reparte(c);
+  conectar();
+}
+const reparte=t=>{goals=t.filter(x=>!x.tipo);otros=t.filter(x=>x.tipo);loaded=true;$("add").disabled=false;render()};
+const deQuien=()=>Nube.llave()?.slice(0,8);
+function copia(){try{const c=JSON.parse(lee("metas-copia"));return c.de===deQuien()&&Array.isArray(c.t)?c.t:null}catch{return null}}
+let copiaT;
+function guardaCopia(t){
+  clearTimeout(copiaT);
+  copiaT=setTimeout(()=>{
+    const pon=l=>localStorage.setItem("metas-copia",JSON.stringify({de:deQuien(),t:l}));
+    // Si no caben, se guardan sin las fotos pequeñas.
+    try{pon(t)}catch{try{pon(t.map(({mini,...x})=>x))}catch{}}
+  },600);
+}
+const SIN="Sin conexión. Ves lo último que se guardó.";
+let conectando=false;
+async function conectar(){
+  if(conectando||vivo)return;
+  conectando=true;
+  const lost=()=>loaded?warn(SIN):noData("No pudimos cargar las metas","Revisa que tengas internet y que hayas abierto el enlace completo.");
+  const timer=setTimeout(lost,10000),abre=Nube.abrir();
+  conexion=Promise.race([abre,new Promise((_,no)=>setTimeout(no,20000))]);conexion.catch(()=>{});
+  try{db=await abre}catch{clearTimeout(timer);conectando=false;lost();return}
+  conexion=Promise.resolve();
   $("share").hidden=false;
   db.collection("goals").onSnapshot(snap=>{
-    if(snap.metadata?.fromCache&&!snap.docs.length&&!loaded)return;
+    if(snap.metadata?.fromCache&&!snap.docs.length&&!vivo)return;
     clearTimeout(timer);
-    const t=snap.docs.map(d=>({...d.data(),id:d.id})),primera=!loaded;
-    goals=t.filter(x=>!x.tipo);otros=t.filter(x=>x.tipo);
-    loaded=true;$("add").disabled=false;render();
+    const t=snap.docs.map(d=>({...d.data(),id:d.id})),primera=!vivo;
+    if(primera)warn("");
+    vivo=true;conectando=false;
+    tirados=(snap.tirados||[]).map(d=>({...d.data(),id:d.id,tirada:d.t})).filter(x=>!x.tipo&&x.title).sort((a,b)=>b.tirada-a.tirada);
+    reparte(t);guardaCopia(t);
     (primera?X.abre().then(novedades):novedades()).then(J.llega);
-  },()=>{clearTimeout(timer);loaded?warn("Se perdió la conexión. Vuelve a abrir la página para ver los cambios."):lost()});
+  },()=>{clearTimeout(timer);vivo=conectando=false;lost()});
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){alDia();if(loaded){render();novedades()}}});
+addEventListener("offline",()=>{if(loaded)warn(SIN)});
+addEventListener("online",()=>{if($("warn").textContent===SIN)warn("");if(Nube.llave())conectar()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){faltan();alDia();if(Nube.llave())conectar();if(loaded){render();novedades()}}});
 
 // Al abrir o volver, si hay una versión nueva publicada, se recarga sola. Nunca en medio de algo.
 const version=t=>(t.match(/\w+\.js\?v=\d+/g)||[]).join();
