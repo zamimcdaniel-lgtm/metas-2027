@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nuestras metas 2027</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Unbounded:wght@800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#151212);--ink:light-dark(#1d1514,#f8f1ee);--soft:light-dark(#655a58,#b9aca8);--line:light-dark(#e2dbd9,#3a3230);--field:light-dark(#fff,#211c1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body{--c:#2f5bff;--on:#fff;--acc:light-dark(#2f5bff,#8ba4ff)}
+body[data-who=diana]{--c:#ff6a5c;--on:#2b0603;--acc:light-dark(#c9301f,#ff8a7e)}
+body[data-who=liz]{--c:#ffc526;--on:#2b1c00;--acc:light-dark(#8f5b00,#ffc526)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;background:none;border-radius:12px;font-weight:700}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+.in{max-width:760px;margin:auto;padding-inline:max(16px,4vw)}
+header{background:var(--c);color:var(--on);padding-block:14px 26px;transition:background .3s}
+header :focus-visible{outline-color:var(--on)}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+nav button{border:2px solid transparent;padding:4px 6px;line-height:1.2}
+nav button[aria-pressed=true]{background:var(--on);color:var(--c)}
+nav small{display:block;font-weight:600;font-size:13px}
+h1{font-size:18px;margin:20px 0 0;font-weight:700}
+#year{font:800 clamp(76px,25vw,205px)/1 Unbounded,"Arial Black",sans-serif;letter-spacing:-.06em;margin:4px 0 12px -.03em;color:transparent;background:linear-gradient(to top,var(--on) var(--p,0%),color-mix(in srgb,var(--on) 20%,transparent) var(--p,0%));-webkit-background-clip:text;background-clip:text}
+#sum{margin:0;font-weight:600}
+main{padding-block:20px 120px}
+#state{padding:26px 0;color:var(--soft);max-width:46ch}
+#state b{display:block;color:var(--ink);font-size:22px;line-height:1.2;margin-bottom:6px}
+#warn{border:2px solid var(--acc);border-radius:12px;padding:10px 14px;margin:0 0 12px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;padding:18px 0;border-bottom:1px solid var(--line)}
+.tick{width:44px;height:44px;border:2.5px solid var(--acc);border-radius:50%;display:grid;place-items:center;color:transparent}
+.done .tick{background:var(--acc);color:var(--bg)}
+.tick svg{width:22px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.open{display:block;width:100%;text-align:start;padding:0;line-height:1.3;overflow-wrap:anywhere}
+.open strong{display:block;font-size:19px}
+.done strong{text-decoration:line-through;text-decoration-thickness:2px}
+.open span{display:block;font-weight:400;font-size:15px;color:var(--soft)}
+.open .note{color:var(--ink);white-space:pre-wrap;margin-top:4px}
+.bar{display:flex;align-items:center;gap:12px;grid-column:2}
+.bar input{flex:1;height:44px;margin:0;accent-color:var(--acc)}
+.bar output{width:3.2em;text-align:end;font-weight:700;font-variant-numeric:tabular-nums}
+#add{position:fixed;inset:auto 0 max(16px,env(safe-area-inset-bottom)) 0;margin:auto;width:min(calc(100% - 32px),380px);min-height:56px;background:var(--ink);color:var(--bg);font-size:18px;border-radius:28px;box-shadow:0 6px 20px #0004}
+#add:disabled{opacity:.5}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;max-height:94dvh;overflow:auto;border-radius:22px 22px 0 0;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#000a}
+@media(min-width:620px){dialog{margin:auto;border-radius:22px}}
+form{padding:22px 18px;display:grid;gap:14px}
+h2{margin:0;font-size:24px;line-height:1.1}
+label{display:grid;gap:5px;font-weight:600;font-size:15px}
+form input,select,textarea{width:100%;min-height:48px;font-size:16px;font-weight:400;padding:10px 12px;border:1.5px solid var(--soft);border-radius:12px;background:var(--field)}
+textarea{resize:vertical}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.save{background:var(--c);color:var(--on);min-height:52px}
+.line{border:1.5px solid var(--line)}
+#toast{position:fixed;inset:auto 0 88px 0;margin:auto;width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border-radius:14px;padding:4px 6px 4px 16px;display:flex;align-items:center;gap:10px;min-height:52px}
+#toast button{padding-inline:12px;text-decoration:underline}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#share{margin-top:24px;padding-inline:18px}
+#state button{margin-top:16px;padding-inline:20px}
+</style>
+</head>
+<body data-who="abelis">
+<header><div class="in">
+  <nav id="tabs" aria-label="Personas"></nav>
+  <h1 id="name">Metas de Abelis Samir</h1>
+  <div id="year" aria-hidden="true">2027</div>
+  <p id="sum">Cargando metas…</p>
+</div></header>
+<main class="in">
+  <p id="warn" role="alert" hidden></p>
+  <div id="state" hidden></div>
+  <ul id="list"></ul>
+  <button id="share" class="line" hidden>Compartir enlace familiar</button>
+</main>
+<button id="add" disabled>Agregar meta</button>
+<div id="toast" role="status" hidden><span></span><button id="undo">Deshacer</button></div>
+
+<dialog id="dlg" aria-labelledby="dt"><form id="form">
+  <h2 id="dt">Nueva meta</h2>
+  <label>¿Qué quieres lograr?<input id="f-title" required maxlength="140" autocomplete="off"></label>
+  <div class="two">
+    <label>Categoría<select id="f-cat"></select></label>
+    <label>Para cuándo<select id="f-month"></select></label>
+  </div>
+  <label>Nota o primer paso (opcional)<textarea id="f-note" rows="3" maxlength="600"></textarea></label>
+  <button class="save" id="f-save">Guardar meta</button>
+  <div class="two"><button type="button" class="line" id="f-cancel">Cancelar</button><button type="button" class="line" id="f-del">Eliminar</button></div>
+</form></dialog>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script src="nube.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const people=[["diana","Diana","Diana Manjarres"],["liz","Liz","Liz Valentina"],["abelis","Abelis","Abelis Samir"]];
+const cats=["Personal","Familia","Salud","Estudio","Trabajo","Dinero","Viajes"];
+const months=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const isWho=w=>people.some(p=>p[0]===w);
+let who="abelis",goals=[],loaded=false,db=null,editId=null,undoGoal=null,toastT;
+const rows=new Map();
+
+$("f-cat").innerHTML=cats.map(c=>`<option>${c}</option>`).join("");
+$("f-month").innerHTML=`<option value="0">Durante el año</option>`+months.map((m,i)=>`<option value="${i+1}">${m}</option>`).join("");
+$("tabs").innerHTML=people.map(p=>`<button data-w="${p[0]}">${p[1]}<small></small></button>`).join("");
+
+const pct=g=>Math.min(100,Math.max(0,Number(g.progress)||0));
+const mine=w=>goals.filter(g=>g.who===w);
+
+function setWho(w){
+  who=w;document.body.dataset.who=w;
+  try{localStorage.setItem("metas-who",w)}catch{}
+  render();
+}
+function makeRow(id){
+  const li=document.createElement("li");
+  li.innerHTML=`<button class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5L19 7"/></svg></button><button class="open"><strong></strong><span class="meta"></span><span class="note"></span></button><div class="bar"><input type="range" min="0" max="100" step="10"><output></output></div>`;
+  const get=()=>goals.find(g=>g.id===id),r=li.querySelector("input");
+  li.querySelector(".tick").onclick=()=>{const g=get();if(g)save(id,{progress:pct(g)===100?0:100})};
+  li.querySelector(".open").onclick=()=>{const g=get();if(g)openForm(g)};
+  r.oninput=()=>{li.querySelector("output").textContent=r.value+"%"};
+  r.onchange=()=>save(id,{progress:+r.value});
+  return li;
+}
+function render(){
+  const p=people.find(x=>x[0]===who),all=mine(who);
+  $("name").textContent="Metas de "+p[2];
+  for(const b of $("tabs").children){
+    const l=mine(b.dataset.w),d=l.filter(g=>pct(g)===100).length;
+    b.setAttribute("aria-pressed",b.dataset.w===who);
+    b.lastChild.textContent=loaded?`${d} de ${l.length}`:"";
+  }
+  if(!loaded)return;
+  const avg=all.length?Math.round(all.reduce((s,g)=>s+pct(g),0)/all.length):0,done=all.filter(g=>pct(g)===100).length;
+  $("year").style.setProperty("--p",(avg?12+avg*.76:0)+"%");
+  $("sum").textContent=all.length?`${avg}% de avance, ${done} de ${all.length} ${all.length===1?"meta cumplida":"metas cumplidas"}`:"El 2027 se llena a medida que avanzas";
+  $("state").hidden=all.length>0;
+  if(!all.length){
+    $("state").innerHTML="<b></b><span></span>";
+    $("state").firstChild.textContent="Todavía no hay metas de "+p[1];
+    $("state").lastChild.textContent="Toca «Agregar meta» y escribe la primera. Puede ser grande o pequeña.";
+  }
+  const key=g=>[pct(g)===100?1:0,g.month||13,g.createdAt||0];
+  const sorted=[...all].sort((a,b)=>{const x=key(a),y=key(b);return x[0]-y[0]||x[1]-y[1]||x[2]-y[2]});
+  const ids=new Set(sorted.map(g=>g.id));
+  for(const [id,el] of rows)if(!ids.has(id)){el.remove();rows.delete(id)}
+  sorted.forEach((g,i)=>{
+    let li=rows.get(g.id);
+    if(!li)rows.set(g.id,li=makeRow(g.id));
+    const v=pct(g),r=li.querySelector("input"),t=String(g.title||"");
+    li.classList.toggle("done",v===100);
+    li.querySelector("strong").textContent=t;
+    li.querySelector(".meta").textContent=`${g.cat||"Personal"}, ${months[g.month-1]?months[g.month-1].toLowerCase():"durante el año"}`;
+    li.querySelector(".note").textContent=g.note||"";
+    li.querySelector(".note").hidden=!g.note;
+    li.querySelector(".tick").setAttribute("aria-label",(v===100?"Marcar como pendiente: ":"Marcar como cumplida: ")+t);
+    r.setAttribute("aria-label","Avance de "+t);
+    if(!r.matches(":active")){r.value=v;li.querySelector("output").textContent=v+"%"}
+    if($("list").children[i]!==li)$("list").insertBefore(li,$("list").children[i]||null);
+  });
+}
+function warn(t){$("warn").textContent=t;$("warn").hidden=!t}
+const failed=()=>warn("No se pudo guardar. Revisa tu conexión. Luego intenta otra vez.");
+
+/* una escritura a la vez */
+let queue=Promise.resolve();
+function write(fn){
+  const r=queue.then(fn);
+  queue=r.catch(()=>{});
+  return r.then(()=>{warn("");return true},()=>{failed();render();return false});
+}
+const save=(id,data)=>write(()=>db.doc("goals/"+id).update(data));
+
+function openForm(g){
+  editId=g?g.id:null;
+  $("dt").textContent=g?"Editar meta":"Nueva meta de "+people.find(p=>p[0]===who)[1];
+  $("f-title").value=g?.title||"";$("f-cat").value=g?.cat||"Personal";
+  $("f-month").value=String(g?.month||0);$("f-note").value=g?.note||"";
+  $("f-del").hidden=!g;
+  $("dlg").showModal();
+}
+$("add").onclick=()=>openForm(null);
+$("f-cancel").onclick=()=>$("dlg").close();
+$("form").onsubmit=async e=>{
+  e.preventDefault();
+  const title=$("f-title").value.trim();
+  if(!title||!db)return;
+  const data={title,cat:$("f-cat").value,month:+$("f-month").value,note:$("f-note").value.trim()};
+  $("f-save").disabled=true;
+  const ok=editId?await save(editId,data):await write(()=>db.doc("goals/"+crypto.randomUUID()).set({...data,who,progress:0,createdAt:Date.now()}));
+  $("f-save").disabled=false;
+  if(ok)$("dlg").close();
+  else{$("dt").textContent="No se guardó, intenta otra vez"}
+};
+$("f-del").onclick=async()=>{
+  const g=goals.find(x=>x.id===editId);
+  $("dlg").close();
+  if(!g||!await write(()=>db.doc("goals/"+g.id).delete()))return;
+  undoGoal=g;$("toast").firstChild.textContent="Meta eliminada";$("toast").hidden=false;
+  clearTimeout(toastT);toastT=setTimeout(()=>$("toast").hidden=true,8000);
+};
+$("undo").onclick=()=>{
+  $("toast").hidden=true;
+  const {id,...data}=undoGoal;
+  write(()=>db.doc("goals/"+id).set(data));
+};
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(b)setWho(b.dataset.w)};
+addEventListener("hashchange",()=>location.reload());
+
+function noData(title,text){
+  if(loaded)return;
+  $("sum").textContent="Sin conexión con las metas";
+  $("state").innerHTML="<b></b><span></span>";
+  $("state").firstChild.textContent=title;$("state").lastChild.textContent=text;$("state").hidden=false;
+}
+$("share").onclick=async()=>{
+  const url=Nube.enlace();
+  try{
+    if(navigator.share)await navigator.share({title:"Nuestras metas 2027",url});
+    else{await navigator.clipboard.writeText(url);$("share").textContent="Enlace copiado"}
+  }catch(e){if(e.name!=="AbortError")prompt("Copia el enlace:",url)}
+};
+function sinLlave(){
+  const crear=location.hash==="#crear";
+  noData(crear?"Crea el espacio de la familia":"Falta el enlace familiar",crear?"Se hace una sola vez. Después comparte el enlace con Diana y Liz.":"Abre el enlace completo que te compartieron por WhatsApp.");
+  $("sum").textContent="Metas de la familia";
+  if(!crear)return;
+  const b=document.createElement("button");
+  b.className="save";b.textContent="Crear espacio familiar";$("state").append(document.createElement("br"),b);
+  b.onclick=async()=>{b.disabled=true;try{await Nube.crear();warn("");start()}catch{b.disabled=false;warn("No se pudo crear el espacio. Revisa tu conexión e intenta otra vez.")}};
+}
+async function start(){
+  let w;try{w=localStorage.getItem("metas-who")}catch{}
+  setWho(isWho(w)?w:"abelis");
+  if(!Nube.llave()){sinLlave();return}
+  const lost=()=>noData("No pudimos cargar las metas","Revisa que tengas internet y que hayas abierto el enlace completo.");
+  const timer=setTimeout(lost,10000);
+  try{db=await Nube.abrir()}catch{clearTimeout(timer);lost();return}
+  $("share").hidden=false;
+  db.collection("goals").onSnapshot(snap=>{
+    if(snap.metadata?.fromCache&&!snap.docs.length&&!loaded)return;
+    clearTimeout(timer);
+    goals=snap.docs.map(d=>({...d.data(),id:d.id}));
+    loaded=true;$("add").disabled=false;render();
+  },()=>{clearTimeout(timer);loaded?warn("Se perdió la conexión. Vuelve a abrir la página para ver los cambios."):lost()});
+}
+start();
+}
+</script>
+</body>
+</html>
